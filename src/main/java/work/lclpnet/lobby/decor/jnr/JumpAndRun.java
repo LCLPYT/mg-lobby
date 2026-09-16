@@ -168,7 +168,7 @@ public class JumpAndRun {
         shulkerEntity.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, Integer.MAX_VALUE, 255, false, false, false));
         shulkerEntity.setSilent(true);
         shulkerEntity.setNoGravity(true);
-        shulkerEntity.setInvulnerable(true);
+        shulkerEntity.setPermanentlyInvulnerable(true);
         shulkerEntity.setInvisible(true);
         shulkerEntity.level().getScoreboard().addPlayerToTeam(shulkerEntity.getScoreboardName(), team);
 

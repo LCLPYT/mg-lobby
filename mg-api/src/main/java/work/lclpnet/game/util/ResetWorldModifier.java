@@ -30,7 +30,7 @@ public class ResetWorldModifier implements WorldModifier {
                 BlockState prevState = world.getBlockState(pos);
 
                 if (prevState != state) {
-                    states.put(new BlockPos(pos), prevState);
+                    states.put(pos.immutable(), prevState);
                 }
             }
         }
