@@ -141,7 +141,7 @@ public class JumpAndRun {
                 .sendTo(players);
 
         for (ServerPlayer p : players) {
-            ServerPlayerAccess.playSoundToPlayer(p, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.RECORDS, 100f, 1f);
+            ServerPlayerAccess.playSoundToPlayer(p, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE.value(), SoundSource.RECORDS, 100f, 1f);
         }
     }
 

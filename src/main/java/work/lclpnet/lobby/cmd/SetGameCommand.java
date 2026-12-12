@@ -1,11 +1,13 @@
 package work.lclpnet.lobby.cmd;
 
-import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import net.minecraft.ChatFormatting;
+import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.StringArgument;
+import net.minecraft.commands.suggestions.SuggestionProviders;
 import net.minecraft.network.chat.Component;
 import org.slf4j.Logger;
 import work.lclpnet.game.api.Game;
@@ -39,14 +41,14 @@ public class SetGameCommand implements KibuCommand {
 
     private LiteralArgumentBuilder<CommandSourceStack> commands() {
         return Commands.literal("setgame")
-                .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
-                .then(Commands.argument("game", StringArgumentType.string())
-                        .suggests(new GameSuggestionProvider(gameManager))
+                .requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
+                .then(Commands.argument("game", StringArgument.string())
+                        .suggests(SuggestionProviders.serverOnly(new GameSuggestionProvider(gameManager)))
                         .executes(this::setGame));
     }
 
     private int setGame(CommandContext<CommandSourceStack> ctx) {
-        String gameId = StringArgumentType.getString(ctx, "game");
+        String gameId = StringArgument.getString(ctx, "game");
         Game game = gameManager.getGame(gameId);
 
         Component title;

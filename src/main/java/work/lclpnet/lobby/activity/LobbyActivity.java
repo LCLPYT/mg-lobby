@@ -2,7 +2,7 @@ package work.lclpnet.lobby.activity;
 
 import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
 import net.minecraft.ChatFormatting;
-import net.minecraft.commands.Commands;
+import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
@@ -213,7 +213,7 @@ public class LobbyActivity extends ComponentActivity {
         Inventory inventory = player.getInventory();
         var state = playerStateManager.getOrCreate(player);
 
-        if (!Commands.LEVEL_GAMEMASTERS.check(player.level().getServer().getProfilePermissions(player.nameAndId()))) {
+        if (!CommandPermissionLevels.LEVEL_GAMEMASTERS.check(player.level().getServer().getProfilePermissions(player.nameAndId()))) {
             return;
         }
 

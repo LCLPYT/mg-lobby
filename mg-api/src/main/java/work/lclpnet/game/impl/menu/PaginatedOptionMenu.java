@@ -343,7 +343,7 @@ public final class PaginatedOptionMenu<T> {
     private ItemStack filler() {
         ItemStack stack = new ItemStack(Items.STAINED_GLASS_PANE.black());
         stack.set(DataComponents.ITEM_NAME, Component.empty());
-        stack.set(DataComponents.TOOLTIP_DISPLAY, new TooltipDisplay(true, ReferenceSortedSets.emptySet()));
+        stack.set(DataComponents.TOOLTIP_DISPLAY, new TooltipDisplay(true, true, ReferenceSortedSets.emptySet()));
         return stack;
     }
 
