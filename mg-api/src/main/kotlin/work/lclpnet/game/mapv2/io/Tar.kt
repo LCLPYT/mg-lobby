@@ -1,26 +1,27 @@
 package work.lclpnet.game.mapv2.io
 
-import org.apache.commons.compress.archivers.tar.TarArchiveEntry
 import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
 import java.io.InputStream
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.createDirectories
 import kotlin.io.path.createParentDirectories
-import kotlin.io.path.exists
 
 fun extractTar(input: InputStream, targetPath: Path) {
+    targetPath.createDirectories()
+
     TarArchiveInputStream(input).use { tar ->
-        var entry: TarArchiveEntry?
+        while (true) {
+            val entry = tar.nextEntry ?: break
 
-        while ((tar.nextEntry.also { entry = it }) != null) {
-            val dst: Path = targetPath.resolve(entry!!.name)
+            // links are not supported, skip them
+            if (entry.isSymbolicLink || entry.isLink) continue
 
-            if (entry.isDirectory()) {
-                if (!dst.exists()) {
-                    dst.createDirectories()
-                }
-            } else {
+            val dst = resolveEntry(targetPath, entry.name)
+
+            if (entry.isDirectory) {
+                dst.createDirectories()
+            } else if (entry.isFile) {
                 dst.createParentDirectories()
 
                 Files.copy(tar, dst)

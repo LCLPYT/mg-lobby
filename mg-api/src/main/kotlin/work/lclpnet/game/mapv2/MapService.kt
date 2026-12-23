@@ -14,10 +14,16 @@ import work.lclpnet.gaco.asset.AssetService
 import work.lclpnet.gaco.asset.internal.format.toKotlin
 import work.lclpnet.game.mapv2.io.extractTar
 import work.lclpnet.game.mapv2.io.extractZip
+import work.lclpnet.game.mapv2.io.unwrapSingleDir
+import work.lclpnet.game.util.deleteRecursivelyIfExists
 import java.io.IOException
 import java.io.InputStream
+import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.StandardCopyOption
 import java.util.zip.GZIPInputStream
+import kotlin.io.path.createDirectories
+import kotlin.io.path.moveTo
 
 class MapService(
     val assetService: AssetService,
@@ -53,7 +59,8 @@ class MapService(
     /**
      * Fetches the world save of [map] and extracts it into [targetDir].
      * If [targetDir] already exists, it will be deleted first.
-     * The archive file should ideally have exactly one wrapper directory containing the level files in the archive root.
+     * The archive may either contain the level files directly in its root, or have exactly one wrapper directory
+     * containing them, in which case the contents of that directory are extracted into [targetDir].
      * @param map The map to fetch the world save file of. The `source` property needs to be defined.
      * @param targetDir A path to the target directory, where to extract the contents of the wrapper directory from the archive to.
      * E.g. `lobby/` to extract the save-files of [map] into the `lobby/` dir.
@@ -93,13 +100,29 @@ class MapService(
 
         input.use {
             withContext(Dispatchers.IO) {
-                when (mime) {
-                    "application/zip" -> extractZip(input, targetDir)
-                    "application/x-tar", "application/x-gtar" -> extractTar(input, targetDir)
-                    "application/gzip" -> extractTar(GZIPInputStream(input), targetDir)
-                    "application/x-xz" -> extractTar(XZCompressorInputStream(input), targetDir)
-                    "application/zstd" -> extractTar(ZstdCompressorInputStream(input), targetDir)
-                    else -> throw IOException("Unsupported archive type: $mime")
+                val target = targetDir.toAbsolutePath().normalize()
+                val parent = target.parent.also { it.createDirectories() }
+
+                // sibling of target, so that it resides on the same file system and the final move is a rename
+                val staging = Files.createTempDirectory(parent, ".${target.fileName}-")
+
+                try {
+                    when (mime) {
+                        "application/zip" -> extractZip(input, staging)
+                        "application/x-tar", "application/x-gtar" -> extractTar(input, staging)
+                        "application/gzip" -> extractTar(GZIPInputStream(input), staging)
+                        "application/x-xz" -> extractTar(XZCompressorInputStream(input), staging)
+                        "application/zstd" -> extractTar(ZstdCompressorInputStream(input), staging)
+                        else -> throw IOException("Unsupported archive type: $mime")
+                    }
+
+                    val root = unwrapSingleDir(staging)
+
+                    target.deleteRecursivelyIfExists()
+
+                    root.moveTo(target, StandardCopyOption.ATOMIC_MOVE)
+                } finally {
+                    staging.deleteRecursivelyIfExists()
                 }
             }
         }

@@ -23,8 +23,9 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Comparator;
 import java.util.Map;
+
+import static work.lclpnet.game.util.FilesKt.deleteRecursivelyIfExists;
 
 public class LobbyWorldDownloader {
 
@@ -44,7 +45,7 @@ public class LobbyWorldDownloader {
 
     public void renewWorld() {
         try {
-            removeIfExists(lobbyDir);
+            deleteRecursivelyIfExists(lobbyDir);
         } catch (IOException e) {
             throw new RuntimeException("Could not cleanup old lobby file", e);
         }
@@ -155,10 +156,10 @@ public class LobbyWorldDownloader {
     }
 
     private void patchWorld() throws IOException {
-        removeIfExists(lobbyDir.resolve("players"));
-        removeIfExists(lobbyDir.resolve("icon.png"));
-        removeIfExists(lobbyDir.resolve("level.dat_old"));
-        removeIfExists(lobbyDir.resolve("session.lock"));
+        deleteRecursivelyIfExists(lobbyDir.resolve("players"));
+        deleteRecursivelyIfExists(lobbyDir.resolve("icon.png"));
+        deleteRecursivelyIfExists(lobbyDir.resolve("level.dat_old"));
+        deleteRecursivelyIfExists(lobbyDir.resolve("session.lock"));
 
         Path levelDataPath = lobbyDir.resolve("level.dat");
         if (Files.isRegularFile(levelDataPath)) {
@@ -181,28 +182,6 @@ public class LobbyWorldDownloader {
 
         try (var out = Files.newOutputStream(levelDataPath)) {
             NbtIOHelper.write(root, out);
-        }
-    }
-
-    private static void removeIfExists(Path path) throws IOException {
-        if (!Files.exists(path)) return;
-
-        if (!Files.isDirectory(path)) {
-            // regular file
-            Files.delete(path);
-            return;
-        }
-
-        // delete directory recursively
-        try (var files = Files.walk(path)) {
-            var iterator = files
-                    .sorted(Comparator.reverseOrder())
-                    .iterator();
-
-            while (iterator.hasNext()) {
-                Path p = iterator.next();
-                Files.delete(p);
-            }
         }
     }
 }

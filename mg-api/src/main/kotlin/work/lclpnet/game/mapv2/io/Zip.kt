@@ -4,39 +4,34 @@ import work.lclpnet.game.GameApiInit
 import java.io.InputStream
 import java.nio.file.Files
 import java.nio.file.Path
-import java.util.zip.ZipEntry
+import java.nio.file.StandardCopyOption
 import java.util.zip.ZipFile
 import kotlin.io.path.createDirectories
 import kotlin.io.path.createParentDirectories
-import kotlin.io.path.exists
-import kotlin.io.path.isDirectory
+import kotlin.io.path.deleteIfExists
 
 fun extractZip(input: InputStream, targetPath: Path) {
-    // download zip file to tmp file
+    // zip needs random access, so buffer the stream into a temp file first
     val tmp = Files.createTempFile(GameApiInit.MOD_ID, ".zip")
 
-    Files.copy(input, tmp)
+    try {
+        Files.copy(input, tmp, StandardCopyOption.REPLACE_EXISTING)
 
-    extractZip(tmp, targetPath)
+        extractZip(tmp, targetPath)
+    } finally {
+        tmp.deleteIfExists()
+    }
 }
 
 fun extractZip(zipPath: Path, targetPath: Path) {
-    if (!targetPath.isDirectory()) {
-        targetPath.createDirectories()
-    }
+    targetPath.createDirectories()
 
     ZipFile(zipPath.toFile()).use { zip ->
-        val iterator: Iterator<ZipEntry> = zip.entries().asIterator()
-
-        while (iterator.hasNext()) {
-            val entry = iterator.next()
-
-            val dst: Path = targetPath.resolve(entry.getName())
+        for (entry in zip.entries()) {
+            val dst = resolveEntry(targetPath, entry.name)
 
             if (entry.isDirectory) {
-                if (!dst.exists()) {
-                    dst.createDirectories()
-                }
+                dst.createDirectories()
             } else {
                 dst.createParentDirectories()
 

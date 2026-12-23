@@ -49,6 +49,7 @@ dependencies {
     includeImpl(libs.commons.compress)
 
     testImplementation(libs.fabric.loader.junit)
+    testRuntimeOnly(libs.fabric.language.kotlin)
     testImplementation(libs.junit.jupiter.params)
     testImplementation(libs.mockito.core)
 }
