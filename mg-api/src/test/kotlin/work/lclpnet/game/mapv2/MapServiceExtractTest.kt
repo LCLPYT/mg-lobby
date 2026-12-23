@@ -6,9 +6,6 @@ import org.apache.commons.compress.archivers.tar.TarArchiveOutputStream
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
-import org.mockito.Mockito.mock
-import org.slf4j.LoggerFactory
-import work.lclpnet.gaco.asset.AssetService
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.IOException
@@ -21,8 +18,6 @@ class MapServiceExtractTest {
 
     @TempDir
     lateinit var tmp: Path
-
-    private val service = MapService(mock(AssetService::class.java), LoggerFactory.getLogger("test"))
 
     private fun tar(vararg entries: Pair<String, String?>): ByteArray {
         val out = ByteArrayOutputStream()
@@ -58,7 +53,7 @@ class MapServiceExtractTest {
     }
 
     private fun extract(bytes: ByteArray, target: Path) = runBlocking {
-        service.extractWorld(target) { ByteArrayInputStream(bytes) }
+        extractWorld(target) { ByteArrayInputStream(bytes) }
     }
 
     private fun assertWorld(target: Path) {

@@ -12,6 +12,11 @@ import work.lclpnet.gaco.asset.CommonAssets;
 import work.lclpnet.gaco.asset.config.AssetRepoConfig;
 import work.lclpnet.gaco.asset.config.AssetRepoConfigParser;
 import work.lclpnet.gaco.asset.config.ConfigLoadResult;
+import work.lclpnet.game.mapv2.FetchMapResult;
+import work.lclpnet.game.mapv2.GameMap;
+import work.lclpnet.game.mapv2.MapService;
+import work.lclpnet.game.mapv2.PullMapResult;
+import work.lclpnet.game.util.AssetEnvKt;
 import work.lclpnet.kibu.jnbt.CompoundTag;
 import work.lclpnet.kibu.jnbt.NBTConstants;
 import work.lclpnet.kibu.jnbt.Tag;
@@ -60,7 +65,10 @@ public class LobbyWorldDownloader {
 //            logger.error("Failed to copy lobby", e);
 //        }
 
-        pullWorld();
+        if (!pullWorld()) {
+            logger.warn("Could not pull latest lobby");
+            // TODO bundle fallback lobby and copy it
+        }
 
         try {
             patchWorld();
@@ -69,24 +77,43 @@ public class LobbyWorldDownloader {
         }
     }
 
-    private void pullWorld() {
+    private boolean pullWorld() {
         Path cfgPath = FabricLoader.getInstance().getConfigDir()
             .resolve("mg-lobby")
             .resolve("assets.yml");
 
-        if (ensureAssetsConfigExists(cfgPath)) return;
+        if (ensureAssetsConfigExists(cfgPath)) return false;
 
         AssetRepoConfig cfg = readAssetRepoConfig(cfgPath);
 
-        if (cfg == null) return;
+        if (cfg == null) return false;
 
         var factory = new AssetServiceFactory(logger, AssetServiceFactory.getSharedCacheDir(CommonAssets.MAPS));
 
-        var dependencyVersions = getDependencyVersions();
+        var dependencyVersions = AssetEnvKt.commonProvides();
         var lobbyWorldAsset = "lobby/end";
 
         try (AssetService assetService = factory.create(cfg, dependencyVersions)) {
+            var mapService = new MapService(assetService, logger);
+
+            FetchMapResult fetchResult = mapService.fetchMapAsync(lobbyWorldAsset).join();
+            final GameMap map;
+
+            if (fetchResult instanceof FetchMapResult.Success success) {
+                map = success.getMap();
+            } else {
+                logger.error("Failed to fetch map {}: {}", lobbyWorldAsset, fetchResult);
+                return false;
+            }
+
+            PullMapResult pullResult = mapService.pullMapAsync(map, lobbyDir).join();
+
+            if (!(pullResult instanceof PullMapResult.Success)) {
+                logger.error("Failed to pull map {} to {}: {}", map.getId(), lobbyDir, pullResult);
+            }
         }
+
+        return true;
     }
 
     private @Nullable AssetRepoConfig readAssetRepoConfig(Path cfgPath) {

@@ -26,6 +26,7 @@ sqlite-jdbc = "3.41.2.1+20230506"
 tika-core = "3.4.0"
 translations4j = "2.11.0"
 xz = "1.12"
+zstd-jni = "1.6.0-2"
 
 [plugins]
 fabric-loom = { id = "net.fabricmc.fabric-loom", version.ref = "fabric-loom" }
@@ -59,3 +60,4 @@ sqlite-jdbc = { module = "maven.modrinth:sqlite-jdbc", version.ref = "sqlite-jdb
 tika-core = { module = "org.apache.tika:tika-core", version.ref = "tika-core" }
 translations4j = { module = "work.lclpnet:translations4j", version.ref = "translations4j" }
 xz = { module = "org.tukaani:xz", version.ref = "xz" }
+zstd-jni = { module = "com.github.luben:zstd-jni", version.ref = "zstd-jni" }

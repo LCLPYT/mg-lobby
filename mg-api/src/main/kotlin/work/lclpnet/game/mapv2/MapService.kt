@@ -3,8 +3,8 @@ package work.lclpnet.game.mapv2
 import com.charleskorn.kaml.Yaml
 import com.charleskorn.kaml.YamlNode
 import com.charleskorn.kaml.decodeFromStream
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.*
+import kotlinx.coroutines.future.future
 import org.apache.commons.compress.compressors.xz.XZCompressorInputStream
 import org.apache.commons.compress.compressors.zstandard.ZstdCompressorInputStream
 import org.apache.tika.Tika
@@ -21,14 +21,20 @@ import java.io.InputStream
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.zip.GZIPInputStream
 import kotlin.io.path.createDirectories
 import kotlin.io.path.moveTo
 
 class MapService(
-    val assetService: AssetService,
-    val logger: Logger,
-) {
+    private val assetService: AssetService,
+    private val logger: Logger,
+) : AutoCloseable {
+
+    private val javaScopeDelegate = lazy { CoroutineScope(SupervisorJob() + Dispatchers.IO) }
+    private val javaScope by javaScopeDelegate
+    private val closed = AtomicBoolean(false)
 
     suspend fun fetchMap(assetId: String): FetchMapResult {
         (val data, val asset) = when (val res = assetService.get(assetId, "map.yml")) {
@@ -51,7 +57,7 @@ class MapService(
             return FetchMapResult.ParseError(err)
         }
 
-        val properties = (yml.toKotlin() as? Map<*, *>)?.mapKeys { it.toString() } ?: mapOf()
+        val properties = (yml.toKotlin() as? Map<*, *>)?.mapKeys { it.key.toString() } ?: mapOf()
 
         return FetchMapResult.Success(GameMap(asset, properties))
     }
@@ -65,7 +71,7 @@ class MapService(
      * @param targetDir A path to the target directory, where to extract the contents of the wrapper directory from the archive to.
      * E.g. `lobby/` to extract the save-files of [map] into the `lobby/` dir.
      */
-    suspend fun pullMap(map: GameMap, targetDir: Path) : PullMapResult {
+    suspend fun pullMap(map: GameMap, targetDir: Path): PullMapResult {
         val sourceFile = map.source ?: return PullMapResult.SourceUndefined
 
         try {
@@ -87,50 +93,67 @@ class MapService(
         return PullMapResult.Success
     }
 
-    suspend inline fun extractWorld(targetDir: Path, inputProvider: () -> InputStream) {
-        val initial = inputProvider()
+    fun fetchMapAsync(assetId: String): CompletableFuture<FetchMapResult> = javaScope.future {
+        fetchMap(assetId)
+    }
 
-        [val input, val mime] = if (initial.markSupported()) {
-            initial to detectMime(initial)
-        } else {
-            val mime = initial.use { detectMime(it) }
+    fun pullMapAsync(map: GameMap, targetDir: Path): CompletableFuture<PullMapResult> = javaScope.future {
+        pullMap(map, targetDir)
+    }
 
-            inputProvider() to mime
+    override fun close() {
+        if (!closed.compareAndSet(false, true)) return
+
+        if (javaScopeDelegate.isInitialized()) {
+            javaScope.cancel()
         }
+    }
+}
 
-        input.use {
-            withContext(Dispatchers.IO) {
-                val target = targetDir.toAbsolutePath().normalize()
-                val parent = target.parent.also { it.createDirectories() }
+@Throws(IOException::class)
+suspend inline fun extractWorld(targetDir: Path, inputProvider: () -> InputStream) {
+    val initial = inputProvider()
 
-                // sibling of target, so that it resides on the same file system and the final move is a rename
-                val staging = Files.createTempDirectory(parent, ".${target.fileName}-")
+    [val input, val mime] = if (initial.markSupported()) {
+        initial to detectMime(initial)
+    } else {
+        val mime = initial.use { detectMime(it) }
 
-                try {
-                    when (mime) {
-                        "application/zip" -> extractZip(input, staging)
-                        "application/x-tar", "application/x-gtar" -> extractTar(input, staging)
-                        "application/gzip" -> extractTar(GZIPInputStream(input), staging)
-                        "application/x-xz" -> extractTar(XZCompressorInputStream(input), staging)
-                        "application/zstd" -> extractTar(ZstdCompressorInputStream(input), staging)
-                        else -> throw IOException("Unsupported archive type: $mime")
-                    }
+        inputProvider() to mime
+    }
 
-                    val root = unwrapSingleDir(staging)
+    input.use {
+        withContext(Dispatchers.IO) {
+            val target = targetDir.toAbsolutePath().normalize()
+            val parent = target.parent.also { it.createDirectories() }
 
-                    target.deleteRecursivelyIfExists()
+            // sibling of target, so that it resides on the same file system and the final move is a rename
+            val staging = Files.createTempDirectory(parent, ".${target.fileName}-")
 
-                    root.moveTo(target, StandardCopyOption.ATOMIC_MOVE)
-                } finally {
-                    staging.deleteRecursivelyIfExists()
+            try {
+                when (mime) {
+                    "application/zip" -> extractZip(input, staging)
+                    "application/x-tar", "application/x-gtar" -> extractTar(input, staging)
+                    "application/gzip" -> extractTar(GZIPInputStream(input), staging)
+                    "application/x-xz" -> extractTar(XZCompressorInputStream(input), staging)
+                    "application/zstd" -> extractTar(ZstdCompressorInputStream(input), staging)
+                    else -> throw IOException("Unsupported archive type: $mime")
                 }
+
+                val root = unwrapSingleDir(staging)
+
+                target.deleteRecursivelyIfExists()
+
+                root.moveTo(target, StandardCopyOption.ATOMIC_MOVE)
+            } finally {
+                staging.deleteRecursivelyIfExists()
             }
         }
     }
+}
 
-    suspend fun detectMime(input: InputStream): String = withContext(Dispatchers.IO) {
-        Tika().detect(input)
-    }
+suspend fun detectMime(input: InputStream): String = withContext(Dispatchers.IO) {
+    Tika().detect(input)
 }
 
 sealed interface FetchMapResult {

@@ -46,6 +46,7 @@ dependencies {
     includeApi(libs.translations4j)
     includeImpl(libs.json)
     includeImpl(libs.xz)
+    includeImpl(libs.zstd.jni)
     includeImpl(libs.commons.compress)
 
     testImplementation(libs.fabric.loader.junit)
