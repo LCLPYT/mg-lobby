@@ -35,3 +35,6 @@ run/
 logs/
 mplugindev.properties
 **/.fabric/processedMods
+
+.direnv
+.envrc
