@@ -25,8 +25,7 @@ class MapService(
 ) {
 
     suspend fun fetchMap(assetId: String): FetchMapResult {
-        // TODO AssetFetchResult.Success should return an AssetDescriptor by itself instead
-        (val data, val version, val repoId) = when (val res = assetService.get(assetId, "map.yml")) {
+        (val data, val asset) = when (val res = assetService.get(assetId, "map.yml")) {
             is AssetFetchResult.Success -> res
 
             else -> {
@@ -46,11 +45,9 @@ class MapService(
             return FetchMapResult.ParseError(err)
         }
 
-        val assetDescriptor = AssetDescriptor(id = assetId, version = version, repoId = repoId)
-
         val properties = (yml.toKotlin() as? Map<*, *>)?.mapKeys { it.toString() } ?: mapOf()
 
-        return FetchMapResult.Success(GameMap(assetDescriptor, properties))
+        return FetchMapResult.Success(GameMap(asset, properties))
     }
 
     /**
@@ -66,12 +63,11 @@ class MapService(
 
         try {
             extractWorld(targetDir) {
-                // TODO asset service should probably support the AssetDescriptor as input argument
-                when (val res = assetService.get(map.asset.id, sourceFile)) {
+                when (val res = assetService.get(map.asset, sourceFile)) {
                     is AssetFetchResult.Success -> res.data
 
                     else -> {
-                        logger.error("Failed to fetch map archive file {} for asset {}: {}", sourceFile, map.asset.id, res)
+                        logger.error("Failed to fetch map archive file {} for asset {}: {}", sourceFile, map.asset, res)
                         return PullMapResult.AssetFetchProblem(res)
                     }
                 }

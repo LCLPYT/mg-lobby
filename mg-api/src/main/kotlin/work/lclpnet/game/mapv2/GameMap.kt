@@ -1,5 +1,7 @@
 package work.lclpnet.game.mapv2
 
+import work.lclpnet.gaco.asset.AssetDescriptor
+
 data class GameMap(
     /** A reference to the asset version that this map information is from. */
     val asset: AssetDescriptor,
@@ -11,7 +13,7 @@ data class GameMap(
      */
     val properties: Map<String, Any?>,
 ) {
-    val id: String get() = asset.id
+    val id: String get() = asset.path
 
     /**
      * The source file name of the world save in the asset.
