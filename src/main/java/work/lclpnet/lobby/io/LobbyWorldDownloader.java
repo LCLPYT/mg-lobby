@@ -72,7 +72,7 @@ public class LobbyWorldDownloader {
         var factory = new AssetServiceFactory(logger, AssetServiceFactory.getSharedCacheDir(CommonAssets.MAPS));
 
         var dependencyVersions = AssetEnvKt.commonProvides();
-        var lobbyWorldAsset = "lobby/end";
+        var lobbyWorldAsset = configAccess.getConfig().lobbyWorldAsset;
 
         try (
             AssetService assetService = factory.create(cfg, dependencyVersions);
