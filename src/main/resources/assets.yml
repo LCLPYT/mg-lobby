@@ -1,0 +1,4 @@
+version: 1
+repositories:
+  - id: release
+    url: https://assets.lclpnet.work/v1/assets/release/

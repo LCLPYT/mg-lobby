@@ -1,7 +1,17 @@
 package work.lclpnet.lobby.io;
 
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.SharedConstants;
+import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
-import work.lclpnet.game.io.copy.WorldCopier;
+import work.lclpnet.gaco.asset.AssetService;
+import work.lclpnet.gaco.asset.AssetServiceFactory;
+import work.lclpnet.gaco.asset.CommonAssets;
+import work.lclpnet.gaco.asset.config.AssetRepoConfig;
+import work.lclpnet.gaco.asset.config.AssetRepoConfigParser;
+import work.lclpnet.gaco.asset.config.ConfigLoadResult;
 import work.lclpnet.kibu.jnbt.CompoundTag;
 import work.lclpnet.kibu.jnbt.NBTConstants;
 import work.lclpnet.kibu.jnbt.Tag;
@@ -9,11 +19,12 @@ import work.lclpnet.kibu.jnbt.io.NbtIOHelper;
 import work.lclpnet.lobby.config.ConfigAccess;
 
 import java.io.IOException;
-import java.net.URI;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.Comparator;
+import java.util.Map;
 
 public class LobbyWorldDownloader {
 
@@ -32,28 +43,115 @@ public class LobbyWorldDownloader {
     }
 
     public void renewWorld() {
-        URI worldSource = configAccess.getConfig().lobbySource;
-
         try {
-            // TODO adapt mc-game-commons-maps and local caching
-            Path tmp = Files.createTempDirectory("mg-lobby-dl");
-
-            WorldCopier copier = WorldCopier.get(worldSource);
-            copier.copyTo(tmp);
-
             removeIfExists(lobbyDir);
-
-            Files.move(tmp, lobbyDir, StandardCopyOption.ATOMIC_MOVE);
         } catch (IOException e) {
-            logger.error("Failed to copy lobby", e);
-            return;
+            throw new RuntimeException("Could not cleanup old lobby file", e);
         }
+
+//        URI worldSource = configAccess.getConfig().lobbySource;
+//
+//        try {
+//            // TODO adapt mc-game-commons-maps and local caching
+//            WorldCopier copier = WorldCopier.get(worldSource);
+//            copier.copyTo(lobbyDir);
+//        } catch (IOException e) {
+//            logger.error("Failed to copy lobby", e);
+//        }
+
+        pullWorld();
 
         try {
             patchWorld();
         } catch (IOException e) {
             throw new RuntimeException("Failed to patch lobby", e);
         }
+    }
+
+    private void pullWorld() {
+        Path cfgPath = FabricLoader.getInstance().getConfigDir()
+            .resolve("mg-lobby")
+            .resolve("assets.yml");
+
+        if (ensureAssetsConfigExists(cfgPath)) return;
+
+        AssetRepoConfig cfg = readAssetRepoConfig(cfgPath);
+
+        if (cfg == null) return;
+
+        var factory = new AssetServiceFactory(logger, AssetServiceFactory.getSharedCacheDir(CommonAssets.MAPS));
+
+        var dependencyVersions = getDependencyVersions();
+        var lobbyWorldAsset = "lobby/end";
+
+        try (AssetService assetService = factory.create(cfg, dependencyVersions)) {
+        }
+    }
+
+    private @Nullable AssetRepoConfig readAssetRepoConfig(Path cfgPath) {
+        final String yml;
+
+        try {
+            yml = Files.readString(cfgPath, StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            logger.error("Failed to read assets config {}", cfgPath, e);
+            return null;
+        }
+
+        var parser = new AssetRepoConfigParser(logger);
+        var parseResult = parser.load(yml);
+
+        final AssetRepoConfig cfg;
+
+        switch (parseResult) {
+            case ConfigLoadResult.Success success -> {
+                cfg = success.getConfig();
+            }
+
+            case ConfigLoadResult.Failure failure -> {
+                logger.error("Failed to parse asset config {} {}", cfgPath, failure.getError());
+                return null;
+            }
+
+            default -> throw new IllegalStateException("Unexpected value: " + parseResult);
+        }
+
+        return cfg;
+    }
+
+    private @NonNull Map<String, @NotNull Object> getDependencyVersions() {
+        return Map.of(
+            "minecraft", SharedConstants.getCurrentVersion().name()
+        );
+    }
+
+    private boolean ensureAssetsConfigExists(Path cfgPath) {
+        if (Files.exists(cfgPath)) {
+            return false;
+        }
+
+        InputStream in = getClass().getResourceAsStream("/assets.yml");
+
+        if (in == null) {
+            logger.error("Failed to setup default assets.yml: Resource /assets.yml not found");
+            return true;
+        }
+
+        try {
+            Files.createDirectories(cfgPath.getParent());
+        } catch (IOException e) {
+            logger.error("Failed to create directory: {}", cfgPath.getParent(), e);
+            return true;
+        }
+
+        try (in; var out = Files.newOutputStream(cfgPath)) {
+            in.transferTo(out);
+        } catch (IOException e) {
+            logger.error("Error while setting up default assets.yml", e);
+            return true;
+        }
+
+        return false;
     }
 
     private void patchWorld() throws IOException {

@@ -101,6 +101,8 @@ dependencies {
     localRuntime(libs.pal)
     compileOnly(libs.pal)
 
+    localRuntime(libs.fabric.language.kotlin)
+
     // optional runtime mods (and their dependencies, because jar-in-jars are not loaded via dependencies)
     localRuntime(libs.mcserver.api.fabric)
     implementation(libs.translations4j)

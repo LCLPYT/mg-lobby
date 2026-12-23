@@ -5,6 +5,7 @@ import work.lclpnet.build.util.GithubUtil
 
 plugins {
     alias(libs.plugins.java)
+    alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.maven.publish)
 }
 
@@ -26,6 +27,9 @@ dependencies {
     implementation(libs.gaco)
     implementation(libs.fantasy)
     implementation(libs.kibu.world.api)
+
+    implementation(libs.kotaml.core)
+    implementation(libs.kotlinx.coroutines.core)
 
     // include these dependencies
     fun includeImpl(dep: Any) {

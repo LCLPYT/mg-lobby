@@ -1,6 +1,7 @@
 package work.lclpnet.game.io.copy;
 
 import org.apache.commons.compress.compressors.xz.XZCompressorInputStream;
+import org.apache.commons.compress.compressors.zstandard.ZstdCompressorInputStream;
 import org.apache.tika.Tika;
 import work.lclpnet.game.io.extract.ArchiveExtractor;
 import work.lclpnet.game.io.extract.TarExtractor;
@@ -43,6 +44,7 @@ public class UrlWorldCopier implements WorldCopier {
             case "application/x-tar", "application/x-gtar" -> new TarExtractor(connection.getInputStream());  // input streams will be closed by the TarExtractor
             case "application/gzip" -> new TarExtractor(new GZIPInputStream(connection.getInputStream()));
             case "application/x-xz" -> new TarExtractor(new XZCompressorInputStream(connection.getInputStream()));
+            case "application/zstd" -> new TarExtractor(new ZstdCompressorInputStream(connection.getInputStream()));
             default ->
                     throw new UnsupportedOperationException("Copying files of mime type '%s' is not supported".formatted(mime));
         };
