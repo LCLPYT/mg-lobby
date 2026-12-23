@@ -112,17 +112,9 @@ class MapService(
 
 @Throws(IOException::class)
 suspend inline fun extractWorld(targetDir: Path, inputProvider: () -> InputStream) {
-    val initial = inputProvider()
+    val mime = inputProvider().use { detectMime(it) }
 
-    [val input, val mime] = if (initial.markSupported()) {
-        initial to detectMime(initial)
-    } else {
-        val mime = initial.use { detectMime(it) }
-
-        inputProvider() to mime
-    }
-
-    input.use {
+    inputProvider().use { input ->
         withContext(Dispatchers.IO) {
             val target = targetDir.toAbsolutePath().normalize()
             val parent = target.parent.also { it.createDirectories() }

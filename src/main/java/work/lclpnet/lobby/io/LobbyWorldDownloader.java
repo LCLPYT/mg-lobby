@@ -1,9 +1,6 @@
 package work.lclpnet.lobby.io;
 
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.SharedConstants;
-import org.jetbrains.annotations.NotNull;
-import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import work.lclpnet.gaco.asset.AssetService;
@@ -28,7 +25,7 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Map;
+import java.nio.file.StandardCopyOption;
 
 import static work.lclpnet.game.util.FilesKt.deleteRecursivelyIfExists;
 
@@ -49,22 +46,6 @@ public class LobbyWorldDownloader {
     }
 
     public void renewWorld() {
-        try {
-            deleteRecursivelyIfExists(lobbyDir);
-        } catch (IOException e) {
-            throw new RuntimeException("Could not cleanup old lobby file", e);
-        }
-
-//        URI worldSource = configAccess.getConfig().lobbySource;
-//
-//        try {
-//            // TODO adapt mc-game-commons-maps and local caching
-//            WorldCopier copier = WorldCopier.get(worldSource);
-//            copier.copyTo(lobbyDir);
-//        } catch (IOException e) {
-//            logger.error("Failed to copy lobby", e);
-//        }
-
         if (!pullWorld()) {
             logger.warn("Could not pull latest lobby");
             // TODO bundle fallback lobby and copy it
@@ -82,7 +63,7 @@ public class LobbyWorldDownloader {
             .resolve("mg-lobby")
             .resolve("assets.yml");
 
-        if (ensureAssetsConfigExists(cfgPath)) return false;
+        if (!ensureAssetsConfigExists(cfgPath)) return false;
 
         AssetRepoConfig cfg = readAssetRepoConfig(cfgPath);
 
@@ -93,9 +74,10 @@ public class LobbyWorldDownloader {
         var dependencyVersions = AssetEnvKt.commonProvides();
         var lobbyWorldAsset = "lobby/end";
 
-        try (AssetService assetService = factory.create(cfg, dependencyVersions)) {
-            var mapService = new MapService(assetService, logger);
-
+        try (
+            AssetService assetService = factory.create(cfg, dependencyVersions);
+            var mapService = new MapService(assetService, logger)
+        ) {
             FetchMapResult fetchResult = mapService.fetchMapAsync(lobbyWorldAsset).join();
             final GameMap map;
 
@@ -110,7 +92,12 @@ public class LobbyWorldDownloader {
 
             if (!(pullResult instanceof PullMapResult.Success)) {
                 logger.error("Failed to pull map {} to {}: {}", map.getId(), lobbyDir, pullResult);
+                return false;
             }
+        } catch (RuntimeException e) {
+            // e.g. invalid config values, CompletionException from join() or exceptions while closing the services
+            logger.error("Failed to pull lobby world {}", lobbyWorldAsset, e);
+            return false;
         }
 
         return true;
@@ -147,21 +134,12 @@ public class LobbyWorldDownloader {
         return cfg;
     }
 
-    private @NonNull Map<String, @NotNull Object> getDependencyVersions() {
-        return Map.of(
-            "minecraft", SharedConstants.getCurrentVersion().name()
-        );
-    }
-
+    /**
+     * Make sure the assets config exists at {@code cfgPath}, copying the bundled default if it is missing.
+     * @return {@code true} if the config exists afterward, {@code false} if it could not be set up.
+     */
     private boolean ensureAssetsConfigExists(Path cfgPath) {
         if (Files.exists(cfgPath)) {
-            return false;
-        }
-
-        InputStream in = getClass().getResourceAsStream("/assets.yml");
-
-        if (in == null) {
-            logger.error("Failed to setup default assets.yml: Resource /assets.yml not found");
             return true;
         }
 
@@ -169,17 +147,29 @@ public class LobbyWorldDownloader {
             Files.createDirectories(cfgPath.getParent());
         } catch (IOException e) {
             logger.error("Failed to create directory: {}", cfgPath.getParent(), e);
-            return true;
+            return false;
+        }
+
+        InputStream in = getClass().getResourceAsStream("/assets.yml");
+
+        if (in == null) {
+            logger.error("Failed to setup default assets.yml: Resource /assets.yml not found");
+            return false;
         }
 
         try (in; var out = Files.newOutputStream(cfgPath)) {
             in.transferTo(out);
         } catch (IOException e) {
             logger.error("Error while setting up default assets.yml", e);
-            return true;
+
+            try {
+                Files.delete(cfgPath);
+            } catch (IOException _) {}
+
+            return false;
         }
 
-        return false;
+        return true;
     }
 
     private void patchWorld() throws IOException {
@@ -207,8 +197,16 @@ public class LobbyWorldDownloader {
         CompoundTag data = root.getCompound("Data");
         data.putString("LevelName", lobbyDir.getFileName().toString());
 
-        try (var out = Files.newOutputStream(levelDataPath)) {
-            NbtIOHelper.write(root, out);
+        Path tmpPath = levelDataPath.resolveSibling(levelDataPath.getFileName() + ".tmp");
+
+        try {
+            try (var out = Files.newOutputStream(tmpPath)) {
+                NbtIOHelper.write(root, out);
+            }
+
+            Files.move(tmpPath, levelDataPath, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        } finally {
+            Files.deleteIfExists(tmpPath);
         }
     }
 }
