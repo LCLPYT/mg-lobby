@@ -4,6 +4,7 @@ import net.minecraft.resources.Identifier;
 
 import java.util.Objects;
 
+@Deprecated
 public class MapDescriptor {
 
     public static final String NAMESPACE_REGEX = "^[a-z0-9_.-]+$";

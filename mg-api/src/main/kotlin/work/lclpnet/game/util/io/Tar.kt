@@ -1,4 +1,4 @@
-package work.lclpnet.game.mapv2.io
+package work.lclpnet.game.util.io
 
 import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
 import java.io.InputStream

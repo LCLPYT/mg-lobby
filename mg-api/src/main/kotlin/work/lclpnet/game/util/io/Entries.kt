@@ -1,4 +1,4 @@
-package work.lclpnet.game.mapv2.io
+package work.lclpnet.game.util.io
 
 import java.io.IOException
 import java.nio.file.Path

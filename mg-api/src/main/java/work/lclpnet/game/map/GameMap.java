@@ -17,6 +17,7 @@ import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReadWriteLock;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
 
+@Deprecated
 public class GameMap {
 
     public static final Item DEFAULT_ICON = Items.GRASS_BLOCK;

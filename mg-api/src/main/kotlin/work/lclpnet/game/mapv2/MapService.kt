@@ -12,10 +12,10 @@ import org.slf4j.Logger
 import work.lclpnet.gaco.asset.AssetFetchResult
 import work.lclpnet.gaco.asset.AssetService
 import work.lclpnet.gaco.asset.internal.format.toKotlin
-import work.lclpnet.game.mapv2.io.extractTar
-import work.lclpnet.game.mapv2.io.extractZip
-import work.lclpnet.game.mapv2.io.unwrapSingleDir
 import work.lclpnet.game.util.deleteRecursivelyIfExists
+import work.lclpnet.game.util.io.extractTar
+import work.lclpnet.game.util.io.extractZip
+import work.lclpnet.game.util.io.unwrapSingleDir
 import java.io.IOException
 import java.io.InputStream
 import java.nio.file.Files
