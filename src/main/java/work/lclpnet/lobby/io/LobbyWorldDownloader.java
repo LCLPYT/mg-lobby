@@ -12,6 +12,7 @@ import java.io.IOException;
 import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.Comparator;
 
 public class LobbyWorldDownloader {
@@ -31,20 +32,21 @@ public class LobbyWorldDownloader {
     }
 
     public void renewWorld() {
-        try {
-            removeIfExists(lobbyDir);
-        } catch (IOException e) {
-            throw new RuntimeException("Could not cleanup old lobby file", e);
-        }
-
         URI worldSource = configAccess.getConfig().lobbySource;
 
         try {
             // TODO adapt mc-game-commons-maps and local caching
+            Path tmp = Files.createTempDirectory("mg-lobby-dl");
+
             WorldCopier copier = WorldCopier.get(worldSource);
-            copier.copyTo(lobbyDir);
+            copier.copyTo(tmp);
+
+            removeIfExists(lobbyDir);
+
+            Files.move(tmp, lobbyDir, StandardCopyOption.ATOMIC_MOVE);
         } catch (IOException e) {
             logger.error("Failed to copy lobby", e);
+            return;
         }
 
         try {
