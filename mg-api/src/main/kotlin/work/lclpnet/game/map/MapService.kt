@@ -10,6 +10,7 @@ import org.apache.commons.compress.compressors.zstandard.ZstdCompressorInputStre
 import org.apache.tika.Tika
 import org.slf4j.Logger
 import work.lclpnet.gaco.asset.AssetFetchResult
+import work.lclpnet.gaco.asset.AssetListingResult
 import work.lclpnet.gaco.asset.AssetService
 import work.lclpnet.gaco.asset.internal.format.toKotlin
 import work.lclpnet.game.util.deleteRecursivelyIfExists
@@ -93,12 +94,30 @@ class MapService(
         return PullMapResult.Success
     }
 
+    suspend fun listMaps(assetId: String): ListMapsResult {
+        val listing = when (val res = assetService.getListing(assetId)) {
+            is AssetListingResult.Success -> res.listing
+
+            else -> return ListMapsResult.AssetFetchProblem(res)
+        }
+
+        val refs = listing.items.map {
+            GameMapRef(it.item.asset, it.item.properties)
+        }
+
+        return ListMapsResult.Success(refs)
+    }
+
     fun fetchMapAsync(assetId: String): CompletableFuture<FetchMapResult> = javaScope.future {
         fetchMap(assetId)
     }
 
     fun pullMapAsync(map: GameMap, targetDir: Path): CompletableFuture<PullMapResult> = javaScope.future {
         pullMap(map, targetDir)
+    }
+
+    fun listMapsAsync(assetId: String): CompletableFuture<ListMapsResult> = javaScope.future {
+        listMaps(assetId)
     }
 
     override fun close() {
@@ -164,4 +183,10 @@ sealed interface PullMapResult {
     data class AssetFetchProblem(val reason: AssetFetchResult) : PullMapResult
 
     data class IOProblem(val err: IOException) : PullMapResult
+}
+
+sealed interface ListMapsResult {
+    data class Success(val list: List<GameMapRef>) : ListMapsResult
+
+    data class AssetFetchProblem(val reason: AssetListingResult) : ListMapsResult
 }
