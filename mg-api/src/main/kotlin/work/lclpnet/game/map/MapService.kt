@@ -1,4 +1,4 @@
-package work.lclpnet.game.mapv2
+package work.lclpnet.game.map
 
 import com.charleskorn.kaml.Yaml
 import com.charleskorn.kaml.YamlNode

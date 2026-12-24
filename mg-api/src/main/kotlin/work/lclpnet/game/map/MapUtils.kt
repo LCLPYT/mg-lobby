@@ -1,169 +1,108 @@
-package work.lclpnet.game.map;
+package work.lclpnet.game.map
 
-import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
-import net.minecraft.util.Mth;
-import net.minecraft.world.phys.Vec3;
-import org.jetbrains.annotations.NotNull;
-import org.json.JSONArray;
-import org.json.JSONObject;
-import work.lclpnet.kibu.hook.util.PositionRotation;
+import net.minecraft.util.Mth
+import net.minecraft.world.phys.Vec3
+import work.lclpnet.kibu.hook.util.PositionRotation
+import kotlin.math.abs
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
+val GameMap.spawnPosition: Vec3 get() {
+    val list = requireProperty<List<*>>("spawn").filterIsInstance<Number>()
 
-public class MapUtils {
+    return getSpawnVec3d(list)
+}
 
-    private MapUtils() {}
+val GameMap.spawnYaw: Float get() =
+    (properties["spawn-yaw"] as? Number)?.angleDegrees ?: 0f
 
-    @NotNull
-    public static Vec3 getSpawnPosition(GameMap gameMap) {
-        if (gameMap.getProperty("spawn") instanceof JSONArray array) {
-            return getSpawnVec3d(array);
-        }
+val GameMap.spawnPositions: List<Vec3> get() =requireProperty<List<*>>("spawns")
+    .filterIsInstance<List<*>>()
+    .map { getSpawnVec3d(it.filterIsInstance<Number>()) }
 
-        throw missingProperty("spawn");
+val GameMap.spawnPositionsAndRotation: List<PositionRotation> get() = requireProperty<List<*>>("spawns")
+    .filterIsInstance<Map<*, *>>()
+    .mapNotNull { item ->
+        getPositionRotation(item.mapKeys { it.key.toString() })
     }
 
-    public static float getSpawnYaw(GameMap gameMap) {
-        if (!(gameMap.getProperty("spawn-yaw") instanceof Number number)) return 0f;
+val GameMap.namedSpawnPositions: Map<String, Vec3> get() {
+    val obj = requireProperty<Map<*, *>>("spawns")
 
-        return getAngle(number);
-    }
+    val spawns = mutableMapOf<String, Vec3>()
 
-    @NotNull
-    public static List<Vec3> getSpawnPositions(GameMap gameMap) {
-        if (!(gameMap.getProperty("spawns") instanceof JSONArray array)) {
-            throw missingProperty("spawns");
-        }
+    for ([k, v] in obj.entries) {
+        if (k !is String) continue
 
-        List<Vec3> spawns = new ArrayList<>();
+        spawns[k] = when (v) {
+            is List<*> -> getSpawnVec3d(v.filterIsInstance<Number>())
 
-        for (Object element : array) {
-            if (element instanceof JSONArray elemArray) {
-                spawns.add(getSpawnVec3d(elemArray));
-            }
-        }
+            is Map<*, *> -> {
+                val nums = (v["spawns"] as? List<*>)?.filterIsInstance<Number>() ?: continue
 
-        return spawns;
-    }
-
-    @NotNull
-    public static List<PositionRotation> getSpawnPositionsAndRotation(GameMap gameMap) {
-        if (!(gameMap.getProperty("spawns") instanceof JSONArray array)) {
-            throw missingProperty("spawns");
-        }
-
-        List<PositionRotation> spawns = new ArrayList<>();
-
-        for (Object element : array) {
-            PositionRotation posRot = getPositionRotation(element);
-
-            if (posRot == null) continue;
-
-            spawns.add(posRot);
-        }
-
-        return spawns;
-    }
-
-    @NotNull
-    public static Map<String, Vec3> getNamedSpawnPositions(GameMap gameMap) {
-        if (!(gameMap.getProperty("spawns") instanceof JSONObject object)) {
-            throw missingProperty("spawns");
-        }
-
-        Map<String, Vec3> spawns = new Object2ObjectOpenHashMap<>();
-
-        for (String key : object.keySet()) {
-            Object value = object.get(key);
-
-            if (value instanceof JSONArray elemArray) {
-                spawns.put(key, getSpawnVec3d(elemArray));
-                continue;
+                getSpawnVec3d(nums)
             }
 
-            if (value instanceof JSONObject elemObj) {
-                if (!elemObj.has("spawn")) continue;
-
-                JSONArray array = elemObj.getJSONArray("spawn");
-                spawns.put(key, getSpawnVec3d(array));
-            }
+            else -> continue
         }
-
-        return spawns;
     }
 
-    @NotNull
-    public static Map<String, PositionRotation> getNamedSpawnPositionsAndRotation(GameMap gameMap) {
-        if (!(gameMap.getProperty("spawns") instanceof JSONObject object)) {
-            throw missingProperty("spawns");
-        }
+    return spawns
+}
 
-        Map<String, PositionRotation> spawns = new Object2ObjectOpenHashMap<>();
+val GameMap.namedSpawnPositionsAndRotation: Map<String, PositionRotation> get() {
+    val obj = requireProperty<Map<*, *>>("spawns")
 
-        for (String key : object.keySet()) {
-            Object value = object.get(key);
+    val spawns = mutableMapOf<String, PositionRotation>()
 
-            PositionRotation posRot = getPositionRotation(value);
+    for ([k, v] in obj.entries) {
+        if (k !is String) continue
+        if (v !is Map<*, *>) continue
 
-            if (posRot == null) continue;
+        val posRot = getPositionRotation(v.mapKeys { it.key.toString() }) ?: continue
 
-            spawns.put(key, posRot);
-        }
-
-        return spawns;
+        spawns[k] = posRot
     }
 
-    private static PositionRotation getPositionRotation(Object value) {
-        if (!(value instanceof JSONObject elemObj) || !elemObj.has("spawn")) return null;
+    return spawns
+}
 
-        JSONArray array = elemObj.getJSONArray("spawn");
-        Vec3 spawn = getSpawnVec3d(array);
+fun getPositionRotation(value: Map<String, *>): PositionRotation? {
+    val spawnNums = (value["spawn"] as? List<*>)?.filterIsInstance<Number>() ?: return null
+    val spawn = getSpawnVec3d(spawnNums)
 
-        float yaw = 0, pitch = 0;
+    val yaw = (value["yaw"] as? Number)?.angleDegrees ?: 0f
+    val pitch = (value["pitch"] as? Number)?.angleDegrees ?: 0f
 
-        if (elemObj.has("yaw")) {
-            yaw = getAngle(elemObj.getNumber("yaw"));
-        }
 
-        if (elemObj.has("pitch")) {
-            pitch = getAngle(elemObj.getNumber("pitch"));
-        }
+    return PositionRotation(spawn.x, spawn.y, spawn.z, yaw, pitch)
+}
 
-        return new PositionRotation(spawn.x, spawn.y, spawn.z, yaw, pitch);
+fun getSpawnVec3d(list: List<Number>): Vec3 {
+    require(list.size >= 3) { "JSONArray must have at least 3 elements" }
+
+    return Vec3(
+        list[0].centeredIfWhole,
+        list[1].toDouble(),  // do not center y
+        list[2].centeredIfWhole,
+    )
+}
+
+val Number.centeredIfWhole: Double get() {
+    val d = toDouble()
+    val i = toInt()
+
+    if (abs(d - i) < 1e-6) {
+        // return centered block pos
+        return i + 0.5
     }
 
-    @NotNull
-    private static Vec3 getSpawnVec3d(JSONArray json) {
-        if (json.length() < 3) {
-            throw new IllegalArgumentException("JSONArray must have at least 3 elements");
-        }
+    return d
+}
 
-        return new Vec3(
-                getSpawnDouble(json, 0),
-                json.getDouble(1),  // do not center y
-                getSpawnDouble(json, 2)
-        );
-    }
+val Number.angleDegrees: Float get() =
+    Mth.wrapDegrees(toFloat())
 
-    private static double getSpawnDouble(JSONArray json, int index) {
-        double d = json.getDouble(index);
-        int i = json.getInt(index);
+inline fun <reified T : Any> GameMap.requireProperty(property: String): T {
+    val v = properties[property] ?: error("Property \"$property\" is undefined")
 
-        if (Math.abs(d - i) < 1e-6) {
-            // return centered block pos
-            return i + 0.5;
-        }
-
-        return d;
-    }
-
-    private static float getAngle(Number number) {
-        return Mth.wrapDegrees(number.floatValue());
-    }
-
-    private static IllegalStateException missingProperty(String property) {
-        return new IllegalStateException("Property \"%s\" is undefined".formatted(property));
-    }
+    return v as? T ?: error("Property \"$property\" cannot be interpreted as ${T::class.java.simpleName}")
 }

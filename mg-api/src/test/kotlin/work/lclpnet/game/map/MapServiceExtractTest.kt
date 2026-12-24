@@ -1,4 +1,4 @@
-package work.lclpnet.game.mapv2
+package work.lclpnet.game.map
 
 import kotlinx.coroutines.runBlocking
 import org.apache.commons.compress.archivers.tar.TarArchiveEntry
