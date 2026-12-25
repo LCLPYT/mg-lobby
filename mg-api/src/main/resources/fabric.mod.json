@@ -21,6 +21,7 @@
   "mixins": [],
   "depends": {
     "fabricloader": ">=${loader_version}",
+    "fabric-language-kotlin": ">=1.14.4+kotlin.2.5.0",
     "minecraft": "~${minecraft_compat}",
     "java": ">=${java_version}",
     "fabric-api": "*",

@@ -1,7 +1,7 @@
 package work.lclpnet.lobby.io;
 
-import net.minecraft.server.Bootstrap;
 import net.minecraft.SharedConstants;
+import net.minecraft.server.Bootstrap;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -26,7 +26,6 @@ class LobbyWorldDownloaderTest {
         @Override
         public LobbyConfig getConfig() {
             LobbyConfig lobbyConfig = new LobbyConfig();
-            lobbyConfig.lobbySource = Path.of("src", "test", "resources", "directory.tar.gz").toUri();
             return lobbyConfig;
         }
 

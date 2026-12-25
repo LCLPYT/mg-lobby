@@ -31,11 +31,11 @@ allprojects {
         mavenCentral()
 
         maven {
-            url 'https://repo.lclpnet.work/repository/internal'
+            url 'https://repo.lclpnet.work/releases'
         }
 
         maven {
-            url 'https://repo.lclpnet.work/repository/snapshots'
+            url 'https://repo.lclpnet.work/snapshots'
         }
 
         exclusiveContent {
@@ -100,6 +100,8 @@ dependencies {
 
     localRuntime(libs.pal)
     compileOnly(libs.pal)
+
+    localRuntime(libs.fabric.language.kotlin)
 
     // optional runtime mods (and their dependencies, because jar-in-jars are not loaded via dependencies)
     localRuntime(libs.mcserver.api.fabric)

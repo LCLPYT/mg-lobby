@@ -5,6 +5,7 @@ import work.lclpnet.build.util.GithubUtil
 
 plugins {
     alias(libs.plugins.java)
+    alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.maven.publish)
 }
 
@@ -27,6 +28,9 @@ dependencies {
     implementation(libs.fantasy)
     implementation(libs.kibu.world.api)
 
+    implementation(libs.kotaml.core)
+    implementation(libs.kotlinx.coroutines.core)
+
     // include these dependencies
     fun includeImpl(dep: Any) {
         implementation(dep)
@@ -42,9 +46,11 @@ dependencies {
     includeApi(libs.translations4j)
     includeImpl(libs.json)
     includeImpl(libs.xz)
+    includeImpl(libs.zstd.jni)
     includeImpl(libs.commons.compress)
 
     testImplementation(libs.fabric.loader.junit)
+    testRuntimeOnly(libs.fabric.language.kotlin)
     testImplementation(libs.junit.jupiter.params)
     testImplementation(libs.mockito.core)
 }

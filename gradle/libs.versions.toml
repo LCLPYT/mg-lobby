@@ -1,53 +1,63 @@
 [versions]
-minecraft = "26.4"
+commons-compress = "1.28.0"
+coroutines = "1.11.0"
 fabric-api = "0.169.3+26.4"
+fabric-language-kotlin = "1.14.4+kotlin.2.5.0"
 fabric-loader = "0.20.1"
 fabric-loom = "1.19-SNAPSHOT"
+fantasy = "0.8.4+26.4"
+gaco = "0.19.0+26.4"
 gradle-build-tools = "1.8.0"
 java = "25"
-fantasy = "0.8.4+26.4"
-kibu = "0.161.1+26.4"
-kibu-world-api = "0.10.0+26.4"
-gaco = "0.16.1+26.4"
-pal = "0.17.0+26.4"
-mcserver-api = "0.9.3+26.4"
-translations4j = "2.11.0"
-maze-lib = "0.3.0"
-sqlite-jdbc = "3.41.2.1+20230506"
 jetbrains-annotations = "26.1.0"
 json = "20260814"
-commons-compress = "1.28.0"
-xz = "1.12"
-tika-core = "3.2.2"
 json-config4j = "1.0.0"
 junit-jupiter-params = "5.8.1"
+kibu = "0.161.1+26.4"
+kibu-world-api = "0.10.0+26.4"
+kotaml = "0.113.0"
+kotlin = "2.5.0"
+maze-lib = "0.3.0"
+mcserver-api = "0.9.3+26.4"
+minecraft = "26.4"
 mockito = "5.23.0"
+pal = "0.17.0+26.4"
+sqlite-jdbc = "3.41.2.1+20230506"
+tika-core = "3.4.0"
+translations4j = "2.11.0"
+xz = "1.12"
+zstd-jni = "1.6.0-2"
 
 [plugins]
 fabric-loom = { id = "net.fabricmc.fabric-loom", version.ref = "fabric-loom" }
-maven-publish = { id = "maven-publish" }
-java = { id = "java" }
 gradle-build-utils = { id = "gradle-build-utils", version.ref = "gradle-build-tools" }
+java = { id = "java" }
+kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
+maven-publish = { id = "maven-publish" }
 
 [libraries]
-minecraft = { module = "com.mojang:minecraft", version.ref = "minecraft" }
+commons-compress = { module = "org.apache.commons:commons-compress", version.ref = "commons-compress" }
 fabric-api = { module = "net.fabricmc.fabric-api:fabric-api", version.ref = "fabric-api" }
+fabric-language-kotlin = { module = "net.fabricmc:fabric-language-kotlin", version.ref = "fabric-language-kotlin" }
 fabric-loader = { module = "net.fabricmc:fabric-loader", version.ref = "fabric-loader" }
 fabric-loader-junit = { module = "net.fabricmc:fabric-loader-junit", version.ref = "fabric-loader" }
 fantasy = { module = "xyz.nucleoid:fantasy", version.ref = "fantasy" }
-kibu = { module = "work.lclpnet.mods.kibu:kibu", version.ref = "kibu" }
-kibu-world-api = { module = "work.lclpnet.mods.kibu:kibu-world-api", version.ref = "kibu-world-api" }
 gaco = { module = "work.lclpnet.mods.gaco:gaco", version.ref = "gaco" }
-pal = { module = "work.lclpnet.mods:pal", version.ref = "pal" }
-mcserver-api-fabric = { module = "work.lclpnet.mcserver-api:mcserver-api-fabric", version.ref = "mcserver-api" }
-translations4j = { module = "work.lclpnet:translations4j", version.ref = "translations4j" }
-maze-lib = { module = "work.lclpnet:maze-lib", version.ref = "maze-lib" }
-sqlite-jdbc = { module = "maven.modrinth:sqlite-jdbc", version.ref = "sqlite-jdbc" }
 jetbrains-annotations = { module = "org.jetbrains:annotations", version.ref = "jetbrains-annotations" }
 json = { module = "org.json:json", version.ref = "json" }
-commons-compress = { module = "org.apache.commons:commons-compress", version.ref = "commons-compress" }
-xz = { module = "org.tukaani:xz", version.ref = "xz" }
-tika-core = { module = "org.apache.tika:tika-core", version.ref = "tika-core" }
 json-config4j = { module = "work.lclpnet:json-config4j", version.ref = "json-config4j" }
 junit-jupiter-params = { module = "org.junit.jupiter:junit-jupiter-params", version.ref = "junit-jupiter-params" }
+kibu = { module = "work.lclpnet.mods.kibu:kibu", version.ref = "kibu" }
+kibu-world-api = { module = "work.lclpnet.mods.kibu:kibu-world-api", version.ref = "kibu-world-api" }
+kotaml-core = { module = "io.heapy.kotaml:kotaml", version.ref = "kotaml" }
+kotlinx-coroutines-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-core", version.ref = "coroutines" }
+maze-lib = { module = "work.lclpnet:maze-lib", version.ref = "maze-lib" }
+mcserver-api-fabric = { module = "work.lclpnet.mcserver-api:mcserver-api-fabric", version.ref = "mcserver-api" }
+minecraft = { module = "com.mojang:minecraft", version.ref = "minecraft" }
 mockito-core = { module = "org.mockito:mockito-core", version.ref = "mockito" }
+pal = { module = "work.lclpnet.mods:pal", version.ref = "pal" }
+sqlite-jdbc = { module = "maven.modrinth:sqlite-jdbc", version.ref = "sqlite-jdbc" }
+tika-core = { module = "org.apache.tika:tika-core", version.ref = "tika-core" }
+translations4j = { module = "work.lclpnet:translations4j", version.ref = "translations4j" }
+xz = { module = "org.tukaani:xz", version.ref = "xz" }
+zstd-jni = { module = "com.github.luben:zstd-jni", version.ref = "zstd-jni" }
