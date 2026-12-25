@@ -64,6 +64,19 @@ class MapService(
     }
 
     /**
+     * Fetches a map that was discovered using [listMaps].
+     * The listing properties of [ref] are merged shallow into the properties of the fetched map.
+     * Properties defined in `map.yml` take precedence.
+     */
+    suspend fun fetchMap(ref: GameMapRef): FetchMapResult = when (val res = fetchMap(ref.id)) {
+        is FetchMapResult.Success -> FetchMapResult.Success(
+            res.map.copy(properties = ref.properties + res.map.properties)
+        )
+
+        else -> res
+    }
+
+    /**
      * Fetches the world save of [map] and extracts it into [targetDir].
      * If [targetDir] already exists, it will be deleted first.
      * The archive may either contain the level files directly in its root, or have exactly one wrapper directory
@@ -110,6 +123,10 @@ class MapService(
 
     fun fetchMapAsync(assetId: String): CompletableFuture<FetchMapResult> = javaScope.future {
         fetchMap(assetId)
+    }
+
+    fun fetchMapAsync(ref: GameMapRef): CompletableFuture<FetchMapResult> = javaScope.future {
+        fetchMap(ref)
     }
 
     fun pullMapAsync(map: GameMap, targetDir: Path): CompletableFuture<PullMapResult> = javaScope.future {
