@@ -14,7 +14,7 @@ public interface GameEnvironment extends GameContext {
 
     @NotNull SchedulerStack getSchedulerStack();
 
-    @NotNull WorldFacade getWorldFacade();
+    @NotNull LevelFacade getWorldFacade();
 
     @NotNull GameFinisher getFinisher();
 

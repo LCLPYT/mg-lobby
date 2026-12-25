@@ -1,63 +1,51 @@
-package work.lclpnet.game.impl;
+package work.lclpnet.game.impl
 
-import net.minecraft.resources.ResourceKey;
-import net.minecraft.server.MinecraftServer;
-import net.minecraft.world.level.Level;
-import work.lclpnet.kibu.hook.HookRegistrar;
-import work.lclpnet.kibu.hook.ServerTickHooks;
+import kotlinx.coroutines.CompletableDeferred
+import net.minecraft.resources.ResourceKey
+import net.minecraft.server.MinecraftServer
+import net.minecraft.world.level.Level
+import work.lclpnet.kibu.hook.HookRegistrar
+import work.lclpnet.kibu.hook.ServerTickHooks
+import java.util.concurrent.ConcurrentLinkedQueue
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.concurrent.CompletableFuture;
+class LevelUnloader(
+    private val server: MinecraftServer,
+    private val levelContainer: LevelContainer,
+) {
+    private val tasks = ConcurrentLinkedQueue<Task>()
 
-public class WorldUnloader {
-
-    private final MinecraftServer server;
-    private final WorldContainer worldContainer;
-    private final List<Task> tasks = new ArrayList<>();
-
-    public WorldUnloader(MinecraftServer server, WorldContainer worldContainer) {
-        this.server = server;
-        this.worldContainer = worldContainer;
+    fun init(registrar: HookRegistrar) {
+        ServerTickHooks.START_SERVER_TICK.registerWith(registrar) { _ -> tick() }
     }
 
-    public void init(HookRegistrar registrar) {
-        registrar.registerHook(ServerTickHooks.START_SERVER_TICK, this::tick);
-    }
-
-    private void tick(MinecraftServer server) {
-        synchronized (this) {
-            tasks.removeIf(this::taskIsDone);
+    private fun tick() {
+        tasks.removeIf { task ->
+            val unloaded = server.getLevel(task.level) == null
+            if (unloaded) task.done.complete(Unit)
+            unloaded
         }
     }
 
-    private boolean taskIsDone(Task task) {
-        if (server.getLevel(task.world()) != null) {
-            return false;
-        }
+    /** Suspends until the level is unloaded. */
+    suspend fun unloadMap(key: ResourceKey<Level>) {
+        val handle = levelContainer.getHandle(key)
 
-        task.future().complete(null);
-        return true;
+        checkNotNull(handle) { "Level ${key.identifier()} is not managed by this container" }
+
+        handle.delete()
+
+        val task = Task(key)
+
+        tasks.add(task)
+
+        try {
+            task.done.await()
+        } finally {
+            tasks.remove(task) // also clean up if the caller is cancelled
+        }
     }
 
-    public CompletableFuture<Void> unloadMap(ResourceKey<Level> key) {
-        var handle = worldContainer.getHandle(key);
-
-        if (handle.isEmpty()) {
-            var error = new IllegalStateException("World %s is not managed by this container".formatted(key.identifier()));
-            return CompletableFuture.failedFuture(error);
-        }
-
-        CompletableFuture<Void> future = new CompletableFuture<>();
-
-        handle.get().delete();
-
-        synchronized (this) {
-            tasks.add(new Task(key, future));
-        }
-
-        return future;
+    private class Task(val level: ResourceKey<Level>) {
+        val done = CompletableDeferred<Unit>()
     }
-
-    private record Task(ResourceKey<Level> world, CompletableFuture<Void> future) {}
 }

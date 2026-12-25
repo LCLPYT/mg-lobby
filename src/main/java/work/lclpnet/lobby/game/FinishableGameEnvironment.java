@@ -8,9 +8,9 @@ import work.lclpnet.activity.manager.ActivityManager;
 import work.lclpnet.game.api.GameConfig;
 import work.lclpnet.game.api.GameEnvironment;
 import work.lclpnet.game.api.GameFinisher;
-import work.lclpnet.game.api.WorldFacade;
-import work.lclpnet.game.impl.WorldContainer;
-import work.lclpnet.game.impl.WorldFacadeImpl;
+import work.lclpnet.game.api.LevelFacade;
+import work.lclpnet.game.impl.LevelContainer;
+import work.lclpnet.game.impl.LevelFacadeImpl;
 import work.lclpnet.kibu.cmd.impl.CommandContainer;
 import work.lclpnet.kibu.cmd.impl.CommandStack;
 import work.lclpnet.kibu.hook.HookStack;
@@ -33,8 +33,8 @@ public class FinishableGameEnvironment implements GameEnvironment, GameFinisher 
     private volatile HookStack hookStack;
     private volatile CommandStack commandStack;
     private volatile SchedulerStack schedulerStack;
-    private volatile WorldFacadeImpl worldFacade;
-    private WorldContainer worldContainer;
+    private volatile LevelFacadeImpl worldFacade;
+    private LevelContainer levelContainer;
 
     private final ActivityManager activityManager;
 
@@ -103,7 +103,7 @@ public class FinishableGameEnvironment implements GameEnvironment, GameFinisher 
     }
 
     @Override
-    public @NonNull WorldFacade getWorldFacade() {
+    public @NonNull LevelFacade getWorldFacade() {
         assertNotDestroyed();
 
         if (worldFacade != null) {
@@ -113,8 +113,8 @@ public class FinishableGameEnvironment implements GameEnvironment, GameFinisher 
         synchronized (this) {
             if (worldFacade != null) return worldFacade;
 
-            worldContainer = new WorldContainer(server);
-            worldFacade = new WorldFacadeImpl(server, worldContainer);
+            levelContainer = new LevelContainer(server);
+            worldFacade = new LevelFacadeImpl(server, levelContainer);
         }
 
         HookStack hookStack = getHookStack();
@@ -185,8 +185,8 @@ public class FinishableGameEnvironment implements GameEnvironment, GameFinisher 
                     schedulerStack.unload();
                 }
 
-                if (worldContainer != null) {
-                    worldContainer.unload();
+                if (levelContainer != null) {
+                    levelContainer.unload();
                 }
 
                 if (whenDone != null) {

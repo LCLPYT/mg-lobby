@@ -1,140 +1,181 @@
-package work.lclpnet.game.impl;
+package work.lclpnet.game.impl
 
-import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
-import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.Identifier;
-import net.minecraft.resources.ResourceKey;
-import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.level.Level;
-import net.minecraft.world.phys.Vec3;
-import work.lclpnet.game.api.WorldFacade;
-import work.lclpnet.game.api.WorldOptions;
-import work.lclpnet.kibu.hook.HookRegistrar;
-import work.lclpnet.kibu.hook.player.PlayerSpawnLocationCallback;
-import work.lclpnet.kibu.hook.util.PositionRotation;
-import xyz.nucleoid.fantasy.RuntimeLevelHandle;
+import kotlinx.coroutines.*
+import kotlinx.coroutines.future.await
+import kotlinx.coroutines.future.future
+import net.fabricmc.fabric.api.networking.v1.PlayerLookup
+import net.minecraft.core.registries.Registries
+import net.minecraft.resources.Identifier
+import net.minecraft.resources.ResourceKey
+import net.minecraft.server.MinecraftServer
+import net.minecraft.server.level.ServerLevel
+import net.minecraft.server.level.ServerPlayer
+import net.minecraft.world.level.Level
+import net.minecraft.world.phys.Vec3
+import work.lclpnet.game.api.LevelFacade
+import work.lclpnet.game.api.LevelOptions
+import work.lclpnet.kibu.hook.HookRegistrar
+import work.lclpnet.kibu.hook.player.PlayerSpawnLocationCallback
+import work.lclpnet.kibu.hook.player.PlayerSpawnLocationCallback.LocationData
+import work.lclpnet.kibu.hook.util.PositionRotation
+import xyz.nucleoid.fantasy.RuntimeLevelHandle
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.atomic.AtomicBoolean
 
-import java.util.Set;
-import java.util.concurrent.CompletableFuture;
-import java.util.function.Function;
-import java.util.function.Supplier;
+class LevelFacadeImpl(
+    private val server: MinecraftServer,
+    private val levelContainer: LevelContainer,
+) : LevelFacade {
 
-public class WorldFacadeImpl implements WorldFacade {
+    private val levelUnloader = LevelUnloader(server, levelContainer)
 
-    private final MinecraftServer server;
-    private final WorldContainer worldContainer;
-    private final WorldUnloader worldUnloader;
-    private WorldOptions mapOptions = null;
-    private ResourceKey<Level> mapKey = null;
-    private PositionRotation spawn = null;
+    private val javaScopeDelegate = lazy { CoroutineScope(SupervisorJob() + Dispatchers.IO) }
+    private val javaScope by javaScopeDelegate
+    private val closed = AtomicBoolean(false)
 
-    public WorldFacadeImpl(MinecraftServer server, WorldContainer worldContainer) {
-        this.server = server;
-        this.worldContainer = worldContainer;
-        this.worldUnloader = new WorldUnloader(server, worldContainer);
-    }
+    private var mapOptions: LevelOptions? = null
+    private var mapKey: ResourceKey<Level>? = null
+    private var spawn: PositionRotation? = null
 
-    public void init(HookRegistrar registrar) {
-        registrar.registerHook(PlayerSpawnLocationCallback.HOOK, this::modifySpawnLocation);
-
-        worldUnloader.init(registrar);
-    }
-
-    private void modifySpawnLocation(PlayerSpawnLocationCallback.LocationData data) {
-        if (mapKey == null || spawn == null) return;
-
-        ServerLevel world = this.server.getLevel(mapKey);
-
-        if (world == null) {
-            throw new IllegalStateException("World %s is not loaded".formatted(mapKey.identifier()));
+    fun init(registrar: HookRegistrar) {
+        PlayerSpawnLocationCallback.HOOK.registerWith(registrar) { data ->
+            modifySpawnLocation(data)
         }
 
-        data.setWorld(world);
-        data.setPosition(new Vec3(spawn.x(), spawn.y(), spawn.z()));
-        data.setYaw(spawn.getYaw());
-        data.setPitch(spawn.getPitch());
+        levelUnloader.init(registrar)
     }
 
-    @Override
-    public void teleport(ServerPlayer player) {
-        if (mapKey == null || spawn == null) return;
+    private fun modifySpawnLocation(data: LocationData) {
+        val mapKey = mapKey ?: return
+        val spawn = spawn ?: return
 
-        ServerLevel world = this.server.getLevel(mapKey);
+        val level = server.getLevel(mapKey)
 
-        if (world == null) {
-            throw new IllegalStateException("World %s is not loaded".formatted(mapKey.identifier()));
-        }
+        checkNotNull(level) { "Level ${mapKey.identifier()} is not loaded" }
 
-        player.teleportTo(world, spawn.x(), spawn.y(), spawn.z(), Set.of(), spawn.getYaw(), spawn.getPitch(), true);
+        data.setWorld(level)
+        data.setPosition(Vec3(spawn.x(), spawn.y(), spawn.z()))
+        data.setYaw(spawn.yaw)
+        data.setPitch(spawn.pitch)
     }
 
-    @Override
-    public CompletableFuture<ServerLevel> changeLevel(
-            Identifier id,
-            WorldOptions options,
-            Function<ServerLevel, CompletableFuture<PositionRotation>> spawnGetter,
-            Function<ResourceKey<Level>, CompletableFuture<RuntimeLevelHandle>> factory
-    ) {
-        var key = ResourceKey.create(Registries.DIMENSION, id);
+    override fun teleport(player: ServerPlayer) {
+        val mapKey = mapKey ?: return
+        val spawn = spawn ?: return
 
-        ServerLevel existingLevel = server.getLevel(key);
+        val level = server.getLevel(mapKey)
 
-        if (existingLevel == null) {
-            return changeToYetUnloadedLevel(options, spawnGetter, () -> factory.apply(key));
-        }
+        checkNotNull(level) { "Level ${mapKey.identifier()} is not loaded" }
+
+        player.teleportTo(
+            level,
+            spawn.x(),
+            spawn.y(),
+            spawn.z(),
+            setOf(),
+            spawn.yaw,
+            spawn.pitch,
+            true
+        )
+    }
+
+    override suspend fun changeLevel(
+        id: Identifier,
+        options: LevelOptions,
+        spawnGetter: suspend (ServerLevel) -> PositionRotation,
+        factory: suspend (ResourceKey<Level>) -> RuntimeLevelHandle,
+    ): ServerLevel {
+        val key = ResourceKey.create(Registries.DIMENSION, id)
+
+        val existingLevel = server.getLevel(key)
+            ?: return changeToYetUnloadedLevel(options, key, spawnGetter, factory)
 
         if (options.isCleanMapRequired()) {
-            return worldUnloader.unloadMap(key)
-                    .thenCompose(_ -> changeToYetUnloadedLevel(options, spawnGetter, () -> factory.apply(key)));
+            levelUnloader.unloadMap(key)
+
+            return changeToYetUnloadedLevel(options, key, spawnGetter, factory)
         }
 
-        return spawnGetter.apply(existingLevel).thenCompose(spawn -> server.submit(() -> {
-            onLevelReady(existingLevel, options, spawn);
+        val spawn = spawnGetter(existingLevel)
 
-            return existingLevel;
-        }));
+        onLevelReady(existingLevel, options, spawn)
+
+        return existingLevel
     }
 
-    private CompletableFuture<ServerLevel> changeToYetUnloadedLevel(
-            WorldOptions options,
-            Function<ServerLevel, CompletableFuture<PositionRotation>> spawnGetter,
-            Supplier<CompletableFuture<RuntimeLevelHandle>> handleSupplier
-    ) {
-        return handleSupplier.get().thenComposeAsync(handle -> {
-            PositionRotation spawn = spawnGetter.apply(handle.asLevel()).join();
+    private suspend fun changeToYetUnloadedLevel(
+        options: LevelOptions,
+        key: ResourceKey<Level>,
+        spawnGetter: suspend (ServerLevel) -> PositionRotation,
+        factory: suspend (ResourceKey<Level>) -> RuntimeLevelHandle,
+    ): ServerLevel {
+        val handle = withContext(server.asCoroutineDispatcher()) {
+            factory(key)
+        }
 
-            return server.submit(() -> {
-                // automatically unload world, if not done manually
-                worldContainer.trackHandle(handle);
+        levelContainer.trackHandle(handle)
 
-                onLevelReady(handle.asLevel(), options, spawn);
+        val spawn = spawnGetter(handle.asLevel())
 
-                return handle.asLevel();
-            });
-        });
+        onLevelReady(handle.asLevel(), options, spawn)
+
+        return handle.asLevel()
     }
 
-    private void onLevelReady(ServerLevel level, WorldOptions options, PositionRotation spawn) {
-        ResourceKey<Level> oldKey = this.mapKey;
-        WorldOptions oldOptions = this.mapOptions;
+    private suspend fun onLevelReady(
+        level: ServerLevel,
+        options: LevelOptions,
+        spawn: PositionRotation,
+    ) = server.submit {
+        val oldKey = this.mapKey
+        val oldOptions = this.mapOptions
 
-        ResourceKey<Level> newKey = level.dimension();
+        val newKey = level.dimension()
 
-        this.mapKey = newKey;
-        this.mapOptions = options;
-        this.spawn = spawn;
+        this.mapKey = newKey
+        this.mapOptions = options
+        this.spawn = spawn
 
         if (options.shouldTeleportPlayers()) {
-            for (ServerPlayer player : PlayerLookup.all(server)) {
-                player.teleportTo(level, spawn.x(), spawn.y(), spawn.z(), Set.of(), spawn.getYaw(), spawn.getPitch(), true);
+            for (player in PlayerLookup.all(server)) {
+                player.teleportTo(
+                    level,
+                    spawn.x(),
+                    spawn.y(),
+                    spawn.z(),
+                    setOf(),
+                    spawn.yaw,
+                    spawn.pitch,
+                    true
+                )
             }
         }
 
         // cleanup current map if requested
-        if (oldKey != null && oldOptions != null && oldOptions.shouldBeDeleted() && !newKey.equals(oldKey)) {
-            worldContainer.getHandle(oldKey).ifPresent(RuntimeLevelHandle::delete);
+        if (oldKey != null && oldOptions != null && oldOptions.shouldBeDeleted() && newKey != oldKey) {
+            levelContainer.getHandle(oldKey)?.delete()
+        }
+    }.await()
+
+    override fun changeLevelAsync(
+        id: Identifier,
+        options: LevelOptions,
+        spawnGetter: (ServerLevel) -> CompletableFuture<PositionRotation>,
+        factory: (ResourceKey<Level>) -> CompletableFuture<RuntimeLevelHandle>
+    ): CompletableFuture<ServerLevel> = javaScope.future {
+        changeLevel(
+            id,
+            options,
+            spawnGetter = { spawnGetter(it).await() },
+            factory = { factory(it).await() },
+        )
+    }
+
+    override fun close() {
+        if (!closed.compareAndSet(false, true)) return
+
+        if (javaScopeDelegate.isInitialized()) {
+            javaScope.cancel()
         }
     }
 }

@@ -1,56 +1,56 @@
-package work.lclpnet.game.api;
+package work.lclpnet.game.api
 
-public interface WorldOptions {
+interface LevelOptions {
 
     /**
      * @return Whether the map should be deleted after it was switched for another.
      */
-    boolean shouldBeDeleted();
+    fun shouldBeDeleted(): Boolean
 
     /**
      * @return Whether an existing instance of the map should be deleted first before loading a clean version.
      */
-    boolean isCleanMapRequired();
+    fun isCleanMapRequired(): Boolean
 
     /**
-     * Controls whether players are teleported to the new world.
-     * Please note that if this is false and when switching from a world that should be deleted with {@link #shouldBeDeleted()}, any players still remaining in the old world will be teleported to the overworld automatically.
+     * Controls whether players are teleported to the new level.
+     * Please note that if this is false and when switching from a level that should be deleted with [shouldBeDeleted], any players still remaining in the old level will be teleported to the overworld automatically.
      * Consumers calling this without teleporting players are thus required to manage the teleportation themselves.
      * @return Whether players should be teleported to the newly loaded map.
      */
-    default boolean shouldTeleportPlayers() {
-        return true;
+    fun shouldTeleportPlayers(): Boolean {
+        return true
     }
 
-    /**
-     * Open a clean new world and delete it after it was switched.
-     */
-    WorldOptions TEMPORARY = new WorldOptions() {
-        @Override
-        public boolean shouldBeDeleted() {
-            return true;
+    companion object {
+        /**
+         * Open a clean new level and delete it after it was switched.
+         */
+        @JvmField
+        val TEMPORARY: LevelOptions = object : LevelOptions {
+            override fun shouldBeDeleted(): Boolean {
+                return true
+            }
+
+            override fun isCleanMapRequired(): Boolean {
+                return true
+            }
         }
 
-        @Override
-        public boolean isCleanMapRequired() {
-            return true;
-        }
-    };
+        /**
+         * Open a reusable map will not be deleted after it was switched.
+         * When trying to open the map again, the old loaded instance will be reused.
+         * However, all maps are deleted after the game ends.
+         */
+        @JvmField
+        val REUSABLE: LevelOptions = object : LevelOptions {
+            override fun shouldBeDeleted(): Boolean {
+                return false
+            }
 
-    /**
-     * Open a reusable map will not be deleted after it was switched.
-     * When trying to open the map again, the old loaded instance will be reused.
-     * However, all maps are deleted after the game ends.
-     */
-    WorldOptions REUSABLE = new WorldOptions() {
-        @Override
-        public boolean shouldBeDeleted() {
-            return false;
+            override fun isCleanMapRequired(): Boolean {
+                return false
+            }
         }
-
-        @Override
-        public boolean isCleanMapRequired() {
-            return false;
-        }
-    };
+    }
 }
