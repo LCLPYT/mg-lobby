@@ -32,6 +32,7 @@ import static work.lclpnet.game.util.FilesKt.deleteRecursivelyIfExists;
 public class LobbyWorldDownloader {
 
     private final Path lobbyDir;
+    private final Path assetsConfigPath;
     private final ConfigAccess configAccess;
     private final Logger logger;
 
@@ -40,9 +41,25 @@ public class LobbyWorldDownloader {
     }
 
     public LobbyWorldDownloader(Path lobbyDir, ConfigAccess configAccess, Logger logger) {
+        this(lobbyDir, defaultAssetsConfigPath(), configAccess, logger);
+    }
+
+    /**
+     * @param lobbyDir The directory to download the lobby world into.
+     * @param assetsConfigPath Path to the asset repository config.
+     * If it does not exist, the bundled default config is copied there.
+     */
+    public LobbyWorldDownloader(Path lobbyDir, Path assetsConfigPath, ConfigAccess configAccess, Logger logger) {
         this.lobbyDir = lobbyDir;
+        this.assetsConfigPath = assetsConfigPath;
         this.configAccess = configAccess;
         this.logger = logger;
+    }
+
+    private static Path defaultAssetsConfigPath() {
+        return FabricLoader.getInstance().getConfigDir()
+            .resolve("mg-lobby")
+            .resolve("assets.yml");
     }
 
     public void renewWorld() {
@@ -59,9 +76,7 @@ public class LobbyWorldDownloader {
     }
 
     private boolean pullWorld() {
-        Path cfgPath = FabricLoader.getInstance().getConfigDir()
-            .resolve("mg-lobby")
-            .resolve("assets.yml");
+        Path cfgPath = assetsConfigPath;
 
         if (!ensureAssetsConfigExists(cfgPath)) return false;
 

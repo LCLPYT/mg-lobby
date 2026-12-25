@@ -123,6 +123,7 @@ dependencies {
 
     // test dependencies
     testImplementation(libs.fabric.loader.junit)
+    testRuntimeOnly(libs.fabric.language.kotlin)
 }
 
 loom {
