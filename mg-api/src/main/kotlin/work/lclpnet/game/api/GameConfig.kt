@@ -1,7 +1,7 @@
 package work.lclpnet.game.api
 
 import net.minecraft.world.item.ItemStack
-import kotlin.time.Duration.Companion.seconds
+import java.io.InputStream
 
 /**
  * Configuration and metadata for a [Game].
@@ -31,6 +31,17 @@ interface GameConfig {
      * @return The wait duration in seconds.
      */
     fun lobbyDurationSeconds(): Int = DEFAULT_LOBBY_DURATION_SECONDS
+
+    /**
+     * Opens an InputStream to an icon image for this game.
+     * The game runtime may display it in several locations, such as the server icon, if enabled by the runtime.
+     *
+     * The image format must be readable by [javax.imageio.ImageIO].
+     * No guarantees are made to the dimensions of the image.
+     * The game runtime will resize and crop the image as needed.
+     * It is probably a good idea to pass a square image though.
+     */
+    fun openIconImage(): InputStream? = null
 
     companion object {
         const val DEFAULT_LOBBY_DURATION_SECONDS: Int = 75

@@ -5,6 +5,7 @@
   "mixins": [
     "DedicatedServerMixin",
     "MinecraftServerAccessor",
+    "MinecraftServerMixin",
     "ServerGamePacketListenerImplMixin",
     "ShulkerAccessor"
   ],

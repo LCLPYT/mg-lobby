@@ -15,6 +15,7 @@ import work.lclpnet.game.api.start.GameStartScope;
 import work.lclpnet.game.api.start.GameStatusManager;
 import work.lclpnet.game.impl.MinecraftGameConfig;
 import work.lclpnet.game.util.GameStartUtil;
+import work.lclpnet.lobby.game.GameIconLoader;
 
 /**
  * Descriptor of a minigame.
@@ -27,7 +28,11 @@ public class TestGame implements Game {
 
     @Override
     public @NotNull GameConfig getConfig() {
-        return new MinecraftGameConfig("test", new ItemStackTemplate(Items.STRUCTURE_VOID));
+        return new MinecraftGameConfig(
+            "test",
+            new ItemStackTemplate(Items.STRUCTURE_VOID),
+            GameIconLoader.fromAssets(MOD_ID, logger)
+        );
     }
 
     @Override

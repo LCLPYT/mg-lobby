@@ -126,6 +126,7 @@ dependencies {
 
     // test dependencies
     testImplementation(libs.fabric.loader.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
     testRuntimeOnly(libs.fabric.language.kotlin)
 }
 

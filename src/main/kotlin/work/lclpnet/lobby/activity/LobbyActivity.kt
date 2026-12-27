@@ -6,6 +6,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.future.await
@@ -66,15 +67,17 @@ import work.lclpnet.lobby.event.KingOfLadderListener
 import work.lclpnet.lobby.event.LobbyListener
 import work.lclpnet.lobby.event.TicTacToeListener
 import work.lclpnet.lobby.game.FinishableGameEnvironment
+import work.lclpnet.lobby.game.GameIconLoader
 import work.lclpnet.lobby.game.LobbyGameStartOptions
 import work.lclpnet.lobby.game.start.*
 import work.lclpnet.lobby.service.SyncActivityManager
 import work.lclpnet.lobby.util.LobbyGameContext
 import work.lclpnet.lobby.util.LobbyPlayerStateManager
+import work.lclpnet.lobby.util.ServerIconOverride
 import work.lclpnet.translations.DefaultLanguageTranslator
 import work.lclpnet.translations.loader.MultiTranslationLoader
+import java.lang.Runnable
 import java.util.*
-import java.util.concurrent.CompletableFuture
 
 /**
  * The lobby activity which is active during the lobby phase (i.e. when no game is active).
@@ -89,6 +92,7 @@ class LobbyActivity(
 
     private val childActivity: ActivityManager = SyncActivityManager()
     private val configurator = LobbyGameConfigurator()
+    private val gameIconLoader = GameIconLoader(logger)
     private val playerStateManager = LobbyPlayerStateManager()
     private val itemReservationManager = ScopedItemReservationManager()
     private val openGameSelectors = mutableMapOf<UUID, GameSelectorView>()
@@ -400,15 +404,20 @@ class LobbyActivity(
         if (game == null) return
 
         // load phase: may be cancelled by a newer change request, thus must not have side effects
-        val [factory, translations] = withContext(Dispatchers.IO) {
+        val [factory, translations, serverIcon] = withContext(Dispatchers.IO) {
             val factory = game.createFactory()
+            val translations = async { createGameTranslations(factory) }
+            val icon = gameIconLoader.load(game.config)
 
-            factory to createGameTranslations(factory).await()
+            Triple(factory, translations.await(), icon)
         }
 
         // commit phase: back on the server thread (coroutine scope default dispatcher)
         // therefore, the commit is atomic and never runs after this activity was stopped.
         activateGame(game, factory, translations)
+
+        // stays applied while the game is running; games without an icon reset it to the default
+        ServerIconOverride.set(server, serverIcon)
     }
 
     /**
@@ -513,10 +522,10 @@ class LobbyActivity(
         return LobbyGameStartOptions(context)
     }
 
-    private fun createGameTranslations(factory: GameFactory): CompletableFuture<Translations> {
+    private suspend fun createGameTranslations(factory: GameFactory): Translations {
         val gameTranslationLoader = factory.createTranslationLoader()
             // game factory doesn't provide game translations, use lobby translations
-            ?: return CompletableFuture.completedFuture(this.translations)
+            ?: return translations
 
         // the game provides a translation loader, load translations union
         val gameApiTranslationLoader = ModTranslations.assetTranslationLoader(GameApiInit.MOD_ID, logger)
@@ -529,8 +538,9 @@ class LobbyActivity(
 
         val translator = DefaultLanguageTranslator(loader)
 
-        // make sure the translations are loaded
-        return translator.reload().thenApply { _ -> Translations(translator) }
+        translator.reload().await()
+
+        return Translations(translator)
     }
 
     override fun stop() {
