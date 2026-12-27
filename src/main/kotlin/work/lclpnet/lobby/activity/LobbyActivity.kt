@@ -74,6 +74,7 @@ import work.lclpnet.lobby.service.SyncActivityManager
 import work.lclpnet.lobby.util.LobbyGameContext
 import work.lclpnet.lobby.util.LobbyPlayerStateManager
 import work.lclpnet.lobby.util.ServerIconOverride
+import work.lclpnet.pal.service.FormattingService
 import work.lclpnet.translations.DefaultLanguageTranslator
 import work.lclpnet.translations.loader.MultiTranslationLoader
 import java.lang.Runnable
@@ -131,6 +132,8 @@ class LobbyActivity(
 
     override fun start() {
         super.start()
+
+        updateMotd(null)
 
         configurator.setActivity(this)
 
@@ -227,6 +230,35 @@ class LobbyActivity(
         level.waypointManager.breakAllConnections()
 
         initPlayerItems(hooks, level)
+    }
+
+    private fun updateMotd(game: Game?) {
+        val config = lobbyManager.config
+
+        if (!config.manageServerMotd) return
+
+        if (game == null) {
+            server.motd = config.motdIdle
+            return
+        }
+
+        val lang = config.motdTranslationLanguage
+        val titleKey = game.config.titleKey()
+
+        val gameTitle = translations.translate(lang, titleKey)
+
+        if (gameTitle == titleKey) {
+            server.motd = config.motdIdle
+            return
+        }
+
+        val motd = config.motdActiveGame
+
+        server.motd = if ("%s" in motd) {
+            motd.format(gameTitle)
+        } else {
+            motd
+        }
     }
 
     private fun initPlayerItems(hooks: HookRegistrar, level: ServerLevel) {
@@ -416,8 +448,11 @@ class LobbyActivity(
         // therefore, the commit is atomic and never runs after this activity was stopped.
         activateGame(game, factory, translations)
 
-        // stays applied while the game is running; games without an icon reset it to the default
-        ServerIconOverride.set(server, serverIcon)
+        if (lobbyManager.config.manageServerIcon) {
+            ServerIconOverride.set(server, serverIcon)
+        }
+
+        updateMotd(game)
     }
 
     /**

@@ -12,6 +12,11 @@ public class LobbyConfig implements JsonConfig {
     public String lobbyLevelName = "lobby";
     public String lobbyWorldAsset = "lobby/end";
     public boolean disableSpawnProtection = true;
+    public boolean manageServerIcon = true;
+    public boolean manageServerMotd = true;
+    public String motdTranslationLanguage = "en_us";
+    public String motdIdle = "§2§lmg-lobby Minigames";
+    public String motdActiveGame = "§2§lmg-lobby Minigames\n§aPlaying §b%s";
 
     public LobbyConfig() {}
 
