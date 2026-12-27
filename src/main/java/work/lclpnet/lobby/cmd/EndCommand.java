@@ -31,7 +31,7 @@ public class EndCommand implements KibuCommand {
     }
 
     private int end(CommandContext<CommandSourceStack> ctx) {
-        finisher.finishGame(GameFinisher.Reason.COMMAND);
+        finisher.finishGame(GameFinisher.EndReason.COMMAND);
 
         ctx.getSource().sendSystemMessage(Component.literal("Lobby> ").withStyle(ChatFormatting.BLUE)
                 .append(Component.literal("The current game has been ended.").withStyle(ChatFormatting.GRAY)));

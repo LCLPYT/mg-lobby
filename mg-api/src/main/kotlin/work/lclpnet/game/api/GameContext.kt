@@ -1,14 +1,13 @@
-package work.lclpnet.game.api;
+package work.lclpnet.game.api
 
-import net.minecraft.server.MinecraftServer;
-import org.jetbrains.annotations.NotNull;
-import work.lclpnet.kibu.translate.Translations;
+import net.minecraft.server.MinecraftServer
+import work.lclpnet.kibu.translate.Translations
 
-public interface GameContext {
+interface GameContext {
 
-    @NotNull MinecraftServer getServer();
+    val server: MinecraftServer
 
-    @NotNull GameConfig getGameConfig();
+    val gameConfig: GameConfig
 
-    @NotNull Translations getTranslations();
+    val translations: Translations
 }

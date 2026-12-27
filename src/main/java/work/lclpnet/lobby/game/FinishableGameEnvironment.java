@@ -168,7 +168,7 @@ public class FinishableGameEnvironment implements GameEnvironment, GameFinisher 
     }
 
     @Override
-    public void finishGame(Reason reason) {
+    public void finishGame(EndReason reason) {
         server.execute(() -> {
             synchronized (this) {
                 destroyed = true;

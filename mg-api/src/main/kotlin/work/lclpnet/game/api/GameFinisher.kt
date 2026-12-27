@@ -1,18 +1,23 @@
-package work.lclpnet.game.api;
+package work.lclpnet.game.api
 
 /**
- * An interface that can be used to end a game.
- * @implNote All related instance data should be closed when the game is finished.
+ * API for ending a [GameInstance].
+ *
+ * **Reminder**: All open resources associated to a game instance should be closed when a game ends.
+ *
+ * These functions may be useful to close resources:
+ * - [GameEnvironment.whenDone]
+ * - [work.lclpnet.activity.Activity.stop]
  */
-public interface GameFinisher {
+interface GameFinisher {
 
-    void finishGame(Reason reason);
+    fun finishGame(reason: EndReason)
 
-    default void finishGame() {
-        finishGame(Reason.REGULAR);
+    fun finishGame() {
+        finishGame(EndReason.REGULAR)
     }
 
-    enum Reason {
+    enum class EndReason {
         REGULAR,
         COMMAND
     }

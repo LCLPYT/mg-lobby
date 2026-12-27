@@ -1,24 +1,23 @@
-package work.lclpnet.game.api;
+package work.lclpnet.game.api
 
-import org.jetbrains.annotations.NotNull;
-import work.lclpnet.activity.Activity;
-import work.lclpnet.kibu.cmd.impl.CommandStack;
-import work.lclpnet.kibu.hook.HookStack;
-import work.lclpnet.kibu.scheduler.util.SchedulerStack;
+import work.lclpnet.activity.Activity
+import work.lclpnet.kibu.cmd.impl.CommandStack
+import work.lclpnet.kibu.hook.HookStack
+import work.lclpnet.kibu.scheduler.util.SchedulerStack
 
-public interface GameEnvironment extends GameContext {
+interface GameEnvironment : GameContext {
 
-    @NotNull HookStack getHookStack();
+    val hookStack: HookStack
 
-    @NotNull CommandStack getCommandStack();
+    val commandStack: CommandStack
 
-    @NotNull SchedulerStack getSchedulerStack();
+    val schedulerStack: SchedulerStack
 
-    @NotNull LevelFacade getWorldFacade();
+    val worldFacade: LevelFacade
 
-    @NotNull GameFinisher getFinisher();
+    val finisher: GameFinisher
 
-    void whenDone(@NotNull Runnable action);
+    fun whenDone(action: Runnable)
 
     /**
      * Switches the current root activity.
@@ -26,5 +25,5 @@ public interface GameEnvironment extends GameContext {
      * Switching the activity will destroy the previous activity, e.g. the lobby activity or any other currently active activity.
      * @param activity The activity to make the new root activity.
      */
-    void switchRootActivity(@NotNull Activity activity);
+    fun switchRootActivity(activity: Activity)
 }
