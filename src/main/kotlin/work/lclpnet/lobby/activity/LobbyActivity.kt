@@ -591,6 +591,10 @@ class LobbyActivity(
         childActivity.stop()
         gameSelectedActivity?.stop()
 
+        for (player in PlayerLookup.all(server)) {
+            player.inventory.clearContent()
+        }
+
         val gameManager = lobbyManager.getGameManager()
         gameManager.removeStateChangeListener(gameRestoreListener)
     }

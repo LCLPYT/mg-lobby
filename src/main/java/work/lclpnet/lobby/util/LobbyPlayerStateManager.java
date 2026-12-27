@@ -64,6 +64,13 @@ public class LobbyPlayerStateManager {
             interactables.put(slot, interactable);
         }
 
+        /**
+         * @return Whether there was an interactable in the given slot.
+         */
+        public boolean removeInteractable(int slot) {
+            return interactables.remove(slot) != null;
+        }
+
         public boolean onInteract(ServerPlayer player) {
             int slot = player.getInventory().getSelectedSlot();
             Interactable interactable = interactables.getOrDefault(slot, null);

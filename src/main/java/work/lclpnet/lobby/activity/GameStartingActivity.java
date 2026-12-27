@@ -181,8 +181,6 @@ public class GameStartingActivity extends ComponentActivity {
     public void stop() {
         super.stop();
 
-        for (ServerPlayer player : PlayerLookup.all(getServer())) {
-            player.getInventory().clearContent();
-        }
+        startItemManager.destroy();
     }
 }

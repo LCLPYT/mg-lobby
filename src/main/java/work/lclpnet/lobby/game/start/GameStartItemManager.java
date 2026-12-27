@@ -48,6 +48,23 @@ public class GameStartItemManager {
         PlayerLookup.level(world).forEach(this::giveItems);
     }
 
+    public void destroy() {
+        if (gameStartSlot == null) return;
+
+        int slot = gameStartSlot.getSlot();
+
+        for (ServerPlayer player : PlayerLookup.level(world)) {
+            var state = playerStateManager.getOrNull(player);
+
+            if (state == null || !state.removeInteractable(slot)) continue;
+
+            player.getInventory().setItem(slot, ItemStack.EMPTY);
+        }
+
+        gameStartSlot.free();
+        gameStartSlot = null;
+    }
+
     private @Nullable ItemReservationManager.Reservation getGameStartSlot() {
         var gameStartSlot = itemReservationManager.tryReserve(0);
 
