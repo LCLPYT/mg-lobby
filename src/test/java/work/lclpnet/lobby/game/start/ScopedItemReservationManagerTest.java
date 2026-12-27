@@ -21,7 +21,7 @@ class ScopedItemReservationManagerTest {
         var mgr = new ScopedItemReservationManager();
         var r = mgr.reserveFirstFree();
         assertNotNull(r);
-        assertEquals(0, r.slot());
+        assertEquals(0, r.getSlot());
     }
 
     @Test
@@ -31,7 +31,7 @@ class ScopedItemReservationManagerTest {
         for (int i = 0; i < 9; i++) {
             var r = mgr.reserveFirstFree();
             assertNotNull(r, "expected slot " + i + " to be available");
-            assertTrue(slots.add(r.slot()), "duplicate slot " + r.slot());
+            assertTrue(slots.add(r.getSlot()), "duplicate slot " + r.getSlot());
         }
         assertEquals(9, slots.size());
     }
@@ -48,7 +48,7 @@ class ScopedItemReservationManagerTest {
         var mgr = new ScopedItemReservationManager();
         var r = mgr.reserve(5);
         assertNotNull(r);
-        assertEquals(5, r.slot());
+        assertEquals(5, r.getSlot());
     }
 
     @Test
@@ -57,8 +57,8 @@ class ScopedItemReservationManagerTest {
         mgr.reserve(5);
         var r = mgr.reserve(5);
         assertNotNull(r);
-        assertNotEquals(5, r.slot());
-        assertTrue(r.slot() >= 0 && r.slot() <= 8);
+        assertNotEquals(5, r.getSlot());
+        assertTrue(r.getSlot() >= 0 && r.getSlot() <= 8);
     }
 
     @Test
@@ -70,7 +70,7 @@ class ScopedItemReservationManagerTest {
         // Preferred slot 7; next free wrapping around should be 0
         var r = mgr.reserve(7);
         assertNotNull(r);
-        assertEquals(0, r.slot());
+        assertEquals(0, r.getSlot());
     }
 
     @Test
@@ -88,7 +88,7 @@ class ScopedItemReservationManagerTest {
         r.free();
         var r2 = mgr.reserve(3);
         assertNotNull(r2);
-        assertEquals(3, r2.slot());
+        assertEquals(3, r2.getSlot());
     }
 
     @Test
@@ -112,7 +112,7 @@ class ScopedItemReservationManagerTest {
         // Slot 2 taken by parent, subscope should not get slot 2 as preferred
         var r = sub.reserve(2);
         assertNotNull(r);
-        assertNotEquals(2, r.slot());
+        assertNotEquals(2, r.getSlot());
     }
 
     @Test
@@ -127,11 +127,11 @@ class ScopedItemReservationManagerTest {
         // Slot 1 (parent) still taken, slot 3 (subscope) released
         var r1 = sub.reserve(1);
         assertNotNull(r1);
-        assertNotEquals(1, r1.slot());
+        assertNotEquals(1, r1.getSlot());
 
         var r3 = sub.reserve(3);
         assertNotNull(r3);
-        assertEquals(3, r3.slot());
+        assertEquals(3, r3.getSlot());
     }
 
     @Test
@@ -145,7 +145,7 @@ class ScopedItemReservationManagerTest {
         // Slot 4 reserved by subscope should still be taken
         var r = parent.reserve(4);
         assertNotNull(r);
-        assertNotEquals(4, r.slot());
+        assertNotEquals(4, r.getSlot());
     }
 
     @Test
@@ -153,7 +153,7 @@ class ScopedItemReservationManagerTest {
         var mgr = new ScopedItemReservationManager();
         var r = mgr.tryReserve(5);
         assertNotNull(r);
-        assertEquals(5, r.slot());
+        assertEquals(5, r.getSlot());
     }
 
     @Test
@@ -178,7 +178,7 @@ class ScopedItemReservationManagerTest {
         r.free();
         var r2 = mgr.tryReserve(6);
         assertNotNull(r2);
-        assertEquals(6, r2.slot());
+        assertEquals(6, r2.getSlot());
     }
 
     @Test
@@ -193,7 +193,7 @@ class ScopedItemReservationManagerTest {
 
         var r = sub.tryReserve(2);
         assertNotNull(r);
-        assertEquals(2, r.slot());
+        assertEquals(2, r.getSlot());
     }
 
     @Test
@@ -236,7 +236,7 @@ class ScopedItemReservationManagerTest {
         Set<Integer> slots = new HashSet<>();
         for (var r : results) {
             assertNotNull(r);
-            assertTrue(slots.add(r.slot()), "duplicate slot " + r.slot());
+            assertTrue(slots.add(r.getSlot()), "duplicate slot " + r.getSlot());
         }
         assertEquals(9, slots.size());
     }

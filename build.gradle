@@ -6,6 +6,7 @@ import work.lclpnet.build.util.GithubUtil
 
 plugins {
     alias(libs.plugins.java)
+    alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.fabric.loom) apply false
     alias(libs.plugins.gradle.build.utils) apply false
 }

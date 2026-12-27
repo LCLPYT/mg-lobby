@@ -218,7 +218,7 @@ public class LobbyActivity extends ComponentActivity {
         }
 
         if (gameChangerSlot != null) {
-            int gameSlot = gameChangerSlot.slot();
+            int gameSlot = gameChangerSlot.getSlot();
             inventory.setItem(gameSlot, getGameSelectorStack(player));
             state.setInteractable(gameSlot, this::openGameSelector);
         }
@@ -556,7 +556,7 @@ public class LobbyActivity extends ComponentActivity {
     private record StartScope(MinecraftServer server) implements GameStartScope {
 
         @Override
-        public int playerCount() {
+        public int getPlayerCount() {
             return PlayerLookup.all(server).size();
         }
     }

@@ -1,6 +1,7 @@
-package work.lclpnet.game.api.start;
+package work.lclpnet.game.api.start
 
-public interface GameStartScope {
+interface GameStartScope {
 
-    int playerCount();
+    /** How many participating players are currently available. */
+    val playerCount: Int
 }

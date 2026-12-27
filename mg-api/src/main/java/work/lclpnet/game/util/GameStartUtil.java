@@ -61,7 +61,7 @@ public class GameStartUtil {
     public static <T> VotingHandler<T> setupVoting(Voting<T> voting, HookRegistrar hooks, int slot, GameStartArgs args, int reminderTicks) {
         var handler = new VotingHandler<>(voting);
 
-        MinecraftServer server = args.options().getContext().getServer();
+        MinecraftServer server = args.options.getContext().getServer();
 
         voting.init(hooks);
         handler.init(hooks);
@@ -69,7 +69,7 @@ public class GameStartUtil {
         handler.giveStackToNewPlayers(hooks, slot);
 
         if (reminderTicks > 0) {
-            args.options().addTimedAction(reminderTicks, () -> {
+            args.options.addTimedAction(reminderTicks, () -> {
                 for (ServerPlayer player : PlayerLookup.all(server)) {
                     // check if the player has another screen open or has already voted
                     if (player.containerMenu != player.inventoryMenu || voting.hasVoted(player)) continue;

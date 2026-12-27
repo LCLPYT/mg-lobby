@@ -33,7 +33,7 @@ public class TestGame implements Game {
     @Override
     public boolean canBePlayed(@NonNull GameStartScope scope) {
         // some condition that needs to be met before this game can be started
-        return scope.playerCount() >= getRequiredPlayers();
+        return scope.getPlayerCount() >= getRequiredPlayers();
     }
 
     @Override

@@ -1,8 +1,9 @@
-package work.lclpnet.game.api.start;
+package work.lclpnet.game.api.start
 
-import work.lclpnet.game.api.option.GameStartOptions;
+import work.lclpnet.game.api.option.GameStartOptions
 
-public record GameStartArgs(
-        GameStartOptions options,
-        ItemReservationManager itemManager
-) {}
+@JvmRecord
+data class GameStartArgs(
+    @JvmField val options: GameStartOptions,
+    @JvmField val itemManager: ItemReservationManager,
+)

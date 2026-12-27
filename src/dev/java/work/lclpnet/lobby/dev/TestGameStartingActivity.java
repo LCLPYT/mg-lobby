@@ -24,7 +24,7 @@ public class TestGameStartingActivity extends ComponentActivity {
     private final Voting<String> voting;
 
     public TestGameStartingActivity(GameStartArgs args, @NonNull Logger logger, Voting<String> voting) {
-        GameContext context = args.options().getContext();
+        GameContext context = args.options.getContext();
 
         super(context.getServer(), logger);
         
@@ -43,12 +43,12 @@ public class TestGameStartingActivity extends ComponentActivity {
         super.start();
 
         // reservation will be auto-freed when the game is changed / game starts
-        ItemReservationManager.Reservation votingItemSlot = args.itemManager().reserve(4);
+        ItemReservationManager.Reservation votingItemSlot = args.itemManager.reserve(4);
 
         if (votingItemSlot != null) {
             HookRegistrar hooks = component(BuiltinComponents.HOOKS).hooks();
 
-            GameStartUtil.setupVoting(voting, hooks, votingItemSlot.slot(), args, Ticks.seconds(15));
+            GameStartUtil.setupVoting(voting, hooks, votingItemSlot.getSlot(), args, Ticks.seconds(15));
         }
     }
 }

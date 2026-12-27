@@ -24,7 +24,7 @@ public class AnotherGame implements Game {
 
     @Override
     public boolean canBePlayed(@NonNull GameStartScope scope) {
-        return scope.playerCount() >= 2;
+        return scope.getPlayerCount() >= 2;
     }
 
     @Override

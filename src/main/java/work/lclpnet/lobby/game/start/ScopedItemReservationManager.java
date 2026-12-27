@@ -59,7 +59,7 @@ public class ScopedItemReservationManager implements ItemReservationManager {
     private Reservation reservation(int slot) {
         return new Reservation() {
             @Override
-            public int slot() {
+            public int getSlot() {
                 return slot;
             }
 

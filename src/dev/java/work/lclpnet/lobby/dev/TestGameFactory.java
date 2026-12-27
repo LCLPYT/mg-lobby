@@ -71,7 +71,7 @@ public class TestGameFactory implements GameFactory {
                         List.of("Map A", "Map B", "Map C"),
                         (_, map) -> getOptionStack(map)
                 ),
-                args.options().getContext().getTranslations(),
+                args.options.getContext().getTranslations(),
                 true,
                 true,
                 true

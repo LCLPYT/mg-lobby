@@ -1,17 +1,15 @@
-package work.lclpnet.game.api.start;
-
-import org.jetbrains.annotations.Nullable;
+package work.lclpnet.game.api.start
 
 /**
- * Manages item reservations.
+ * Manages player hotbar item slot reservations.
  */
-public interface ItemReservationManager {
+interface ItemReservationManager {
 
     /**
      * Reserves the first free item slot.
      * @return A reservation for the first free item slot. Null if no slots are available.
      */
-    @Nullable Reservation reserveFirstFree();
+    fun reserveFirstFree(): Reservation?
 
     /**
      * Tries to reserve a preferred slot.
@@ -20,31 +18,28 @@ public interface ItemReservationManager {
      * @param preferredSlot The preferred item slot.
      * @return A reservation for a free item slot. Prefers the requested slot. Null if no slots are available.
      */
-    @Nullable Reservation reserve(int preferredSlot);
+    fun reserve(preferredSlot: Int): Reservation?
 
     /**
      * Tries to reserver a slot.
-     * As opposed to {@link #reserve(int)}, if the slot is unavailable, null will be returned.
+     * As opposed to [reserve], if the slot is unavailable, null will be returned.
      * @param slot The slot.
      * @return A reservation for the slot, or null if unavailable.
      */
-    @Nullable Reservation tryReserve(int slot);
+    fun tryReserve(slot: Int): Reservation?
 
     /**
      * A reservation for an item slot.
      * May be freed in order to make the slot available for reservation again.
      */
     interface Reservation {
-        /**
-         * Gets the reserved slot index.
-         * @return The slot.
-         */
-        int slot();
+
+        val slot: Int
 
         /**
          * Frees the reservation for this slot.
          * Consumers should no longer make use of the slot after calling this.
          */
-        void free();
+        fun free()
     }
 }

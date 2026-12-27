@@ -67,7 +67,7 @@ public class GameStartItemManager {
         }
 
         if (gameStartSlot != null) {
-            int slot = gameStartSlot.slot();
+            int slot = gameStartSlot.getSlot();
             inventory.setItem(slot, getStartStack(player));
             state.setInteractable(slot, _ -> start.run());
         }

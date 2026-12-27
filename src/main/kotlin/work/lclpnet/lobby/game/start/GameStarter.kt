@@ -1,226 +1,211 @@
-package work.lclpnet.lobby.game.start;
+package work.lclpnet.lobby.game.start
 
-import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
-import net.minecraft.ChatFormatting;
-import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
-import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
-import org.jspecify.annotations.NonNull;
-import work.lclpnet.activity.component.builtin.BuiltinComponents;
-import work.lclpnet.game.api.GameContext;
-import work.lclpnet.game.api.GameEnvironment;
-import work.lclpnet.game.api.start.GameStatusManager;
-import work.lclpnet.kibu.access.entity.ServerPlayerAccess;
-import work.lclpnet.kibu.hook.HookStack;
-import work.lclpnet.kibu.hook.player.PlayerConnectionHooks;
-import work.lclpnet.kibu.hook.player.PlayerSpawnLocationCallback;
-import work.lclpnet.kibu.scheduler.Ticks;
-import work.lclpnet.kibu.scheduler.util.SchedulerStack;
-import work.lclpnet.kibu.translate.Translations;
-import work.lclpnet.kibu.translate.bossbar.BossBarProvider;
-import work.lclpnet.kibu.translate.bossbar.TranslatedBossBar;
-import work.lclpnet.kibu.translate.util.Partial;
-import work.lclpnet.lobby.LobbyMod;
-import work.lclpnet.lobby.activity.GameStartingActivity;
+import net.fabricmc.fabric.api.networking.v1.PlayerLookup
+import net.minecraft.ChatFormatting
+import net.minecraft.network.chat.Component
+import net.minecraft.network.chat.Style
+import net.minecraft.server.level.ServerPlayer
+import net.minecraft.sounds.SoundEvents
+import net.minecraft.sounds.SoundSource
+import work.lclpnet.activity.component.builtin.BuiltinComponents
+import work.lclpnet.game.api.GameContext
+import work.lclpnet.game.api.GameEnvironment
+import work.lclpnet.game.api.start.GameStatusManager
+import work.lclpnet.kibu.access.entity.ServerPlayerAccess
+import work.lclpnet.kibu.hook.player.PlayerConnectionHooks
+import work.lclpnet.kibu.hook.player.PlayerSpawnLocationCallback
+import work.lclpnet.kibu.scheduler.Ticks
+import work.lclpnet.kibu.translate.bossbar.BossBarProvider
+import work.lclpnet.kibu.translate.bossbar.TranslatedBossBar
+import work.lclpnet.kibu.translate.util.Partial
+import work.lclpnet.lobby.LobbyMod
+import work.lclpnet.lobby.activity.GameStartingActivity
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.function.BooleanSupplier
+import java.util.function.Consumer
+import java.util.function.UnaryOperator
 
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.function.BooleanSupplier;
-import java.util.function.Consumer;
-import java.util.function.Function;
+class GameStarter(
+    private val args: LobbyArgs,
+    private val environment: GameEnvironment,
+    private val condition: BooleanSupplier,
+    private val onStart: Runnable,
+    private val startingActivityPartial: Partial<GameStartingActivity?, GameStarter?>
+) : GameStatusManager {
 
-public class GameStarter implements GameStatusManager {
+    private val gameStarting = AtomicBoolean(false)
+    private val gameStarted = AtomicBoolean(false)
+    private val conditionCheckInterval = Ticks.seconds(20)
+    private var cannotStartMessage: ((ServerPlayer) -> Component)? = null
+    private var bossBar: TranslatedBossBar? = null
 
-    private final LobbyArgs args;
-    private final GameEnvironment environment;
-    private final BooleanSupplier condition;
-    private final Runnable onStart;
-    private final Partial<GameStartingActivity, GameStarter> startingActivityPartial;
-    private final AtomicBoolean gameStarting = new AtomicBoolean(false);
-    private final AtomicBoolean gameStarted = new AtomicBoolean(false);
-    private final int conditionCheckInterval = Ticks.seconds(20);
-    private boolean paused = false;
-    private Function<ServerPlayer, Component> cannotStartMessage = null;
-    private TranslatedBossBar bossBar = null;
+    var isPaused: Boolean = false
 
-    public GameStarter(LobbyArgs args, GameEnvironment environment, BooleanSupplier condition, Runnable onStart,
-                       Partial<GameStartingActivity, GameStarter> activityPartial) {
-        this.args = args;
-        this.environment = environment;
-        this.condition = condition;
-        this.onStart = onStart;
-        this.startingActivityPartial = activityPartial;
+    val isStarted: Boolean
+        get() = gameStarted.get()
+
+    override val context: GameContext
+        get() = environment
+
+    override fun setCannotStartMessage(messageFunction: ((ServerPlayer) -> Component)?) {
+        this.cannotStartMessage = messageFunction
     }
 
-    public void start() {
-        HookStack hookStack = environment.getHookStack();
-        hookStack.push();
+    fun start() {
+        val hooks = environment.hookStack
+        hooks.push()
 
-        hookStack.registerHook(PlayerSpawnLocationCallback.HOOK, this::onJoin);
-        hookStack.registerHook(PlayerConnectionHooks.QUIT, this::onQuit);
+        PlayerSpawnLocationCallback.HOOK.registerWith(hooks) {
+            if (it.isJoin) {
+                updateGameStatus()
+            }
+        }
 
-        updateGameStatus().thenRun(this::afterStatusUpdated);
+        PlayerConnectionHooks.QUIT.registerWith(hooks) {
+            updateGameStatus()
+        }
 
-        SchedulerStack schedulerStack = environment.getSchedulerStack();
-        schedulerStack.push();
+        updateGameStatus().thenRun {
+            afterStatusUpdated()
+        }
 
-        PeriodicConditionBroadcast action = new PeriodicConditionBroadcast(
-                gameStarting,
-                gameStarted,
-                conditionCheckInterval,
-                this::periodicCheck
-        );
+        val scheduler = environment.schedulerStack
+        scheduler.push()
 
-        schedulerStack.interval(action, 1, conditionCheckInterval);
+        val action = PeriodicConditionBroadcast(
+            gameStarting,
+            gameStarted,
+            conditionCheckInterval,
+        ) {
+            periodicCheck()
+        }
+
+        scheduler.interval(action, 1, conditionCheckInterval.toLong())
     }
 
-    public void finish() {
-        gameStarting.set(false);
+    fun finish() {
+        gameStarting.set(false)
 
-        if (gameStarted.get()) return;
+        if (gameStarted.get()) return
 
-        gameStarted.set(true);
+        gameStarted.set(true)
 
-        hideBossBar();
+        hideBossBar()
 
-        unload();
+        unload()
 
-        onStart.run();
+        onStart.run()
     }
 
-    public void unload() {
-        environment.getHookStack().pop();
-        environment.getSchedulerStack().pop();
+    fun unload() {
+        environment.hookStack.pop()
+        environment.schedulerStack.pop()
     }
 
-    public boolean isStarted() {
-        return gameStarted.get();
+    fun destroy() {
+        abortGameStart()
+        hideBossBar()
+
+        unload()
     }
 
-    public void setPaused(boolean paused) {
-        this.paused = paused;
+    private fun periodicCheck() {
+        updateGameStatus().thenRun { afterStatusUpdated() }
     }
 
-    public boolean isPaused() {
-        return paused;
-    }
+    private fun afterStatusUpdated() {
+        val cannotStartMessage = cannotStartMessage ?: return
 
-    public void destroy() {
-        abortGameStart();
-        hideBossBar();
+        if (gameStarting.get() || gameStarted.get()) return
 
-        unload();
-    }
+        for (player in PlayerLookup.all(environment.server)) {
+            val text = cannotStartMessage(player)
+            player.sendSystemMessage(text)
 
-    private void periodicCheck() {
-        updateGameStatus().thenRun(this::afterStatusUpdated);
-    }
-
-    private void afterStatusUpdated() {
-        if (cannotStartMessage == null || gameStarting.get() || gameStarted.get()) return;
-
-        for (ServerPlayer player : PlayerLookup.all(environment.getServer())) {
-            Component text = cannotStartMessage.apply(player);
-            player.sendSystemMessage(text);
-
-            ServerPlayerAccess.playSoundToPlayer(player, SoundEvents.CHICKEN_EGG, SoundSource.NEUTRAL, 0.4f, 1f);
+            ServerPlayerAccess.playSoundToPlayer(player, SoundEvents.CHICKEN_EGG, SoundSource.NEUTRAL, 0.4f, 1f)
         }
     }
 
-    private CompletableFuture<Void> updateGameStatus() {
-        return environment.getServer().submit(() -> {
-            if (condition.getAsBoolean()) {
-                initGameStart();
-            } else {
-                abortGameStart();
-                showBossBar();
-            }
-        });
+    private fun updateGameStatus(): CompletableFuture<Void> = environment.server.submit {
+        if (condition.asBoolean) {
+            initGameStart()
+        } else {
+            abortGameStart()
+            showBossBar()
+        }
     }
 
-    private void initGameStart() {
-        if (gameStarting.get()) return;
+    private fun initGameStart() {
+        if (gameStarting.get()) return
 
-        hideBossBar();
+        hideBossBar()
 
-        GameStartingActivity activity = startingActivityPartial.with(this);
+        val activity = startingActivityPartial.with(this)
 
-        args.startChildActivity(activity);
+        args.startChildActivity(activity)
 
-        gameStarting.set(true);
+        gameStarting.set(true)
     }
 
-    private void abortGameStart() {
-        args.stopChildActivity();
+    private fun abortGameStart() {
+        args.stopChildActivity()
 
-        gameStarting.set(false);
+        gameStarting.set(false)
     }
 
-    private void showBossBar() {
-        if (bossBar == null) return;
+    private fun showBossBar() {
+        if (bossBar == null) return
 
-        bossBar.setVisible(true);
+        bossBar!!.setVisible(true)
 
-        PlayerLookup.all(environment.getServer())
-                .forEach(player -> bossBar.addPlayer(player));
+        PlayerLookup.all(environment.server)
+            .forEach(Consumer { player: ServerPlayer? -> bossBar!!.addPlayer(player!!) })
     }
 
-    private void hideBossBar() {
-        if (bossBar == null) return;
+    private fun hideBossBar() {
+        if (bossBar == null) return
 
-        bossBar.setVisible(false);
+        bossBar!!.setVisible(false)
 
-        PlayerLookup.all(environment.getServer())
-                .forEach(player -> bossBar.removePlayer(player));
+        PlayerLookup.all(environment.server)
+            .forEach(Consumer { player: ServerPlayer? -> bossBar!!.removePlayer(player!!) })
     }
 
-    private void onJoin(PlayerSpawnLocationCallback.LocationData data) {
-        if (!data.isJoin()) return;
+    fun configureConditionBossBar(
+        bossBarFactory: (BossBarProvider) -> TranslatedBossBar,
+        action: (TranslatedBossBar) -> Unit,
+    ) {
+        hideBossBar()
+        bossBar = null
 
-        updateGameStatus();
+        args.configureLobby { lobbyActivity ->
+            val bossBars = lobbyActivity.component(BuiltinComponents.BOSS_BAR)
+            val bossBar = bossBarFactory(bossBars).also { this.bossBar = it }
+            bossBar.setVisible(false)
+            bossBars.showOnJoin(bossBar)
+            action(bossBar)
+        }
     }
 
-    private void onQuit(ServerPlayer player) {
-        updateGameStatus();
-    }
+    override fun setCannotStartBossBarValue(value: Any?) {
+        val translations = environment.translations
+        val barId = LobbyMod.identifier("waiting_condition")
 
-    public void configureConditionBossBar(Partial<TranslatedBossBar, BossBarProvider> bossBarPartial, Consumer<TranslatedBossBar> action) {
-        hideBossBar();
-        bossBar = null;
-
-        args.configureLobby(lobbyActivity -> {
-            var bossBars = lobbyActivity.component(BuiltinComponents.BOSS_BAR);
-
-            bossBar = bossBarPartial.with(bossBars);
-            bossBar.setVisible(false);
-            bossBars.showOnJoin(bossBar);
-
-            action.accept(bossBar);
-        });
-    }
-
-    @Override
-    public @NonNull GameContext getContext() {
-        return environment;
-    }
-
-    @Override
-    public void setCannotStartMessage(Function<ServerPlayer, Component> messageFunction) {
-        this.cannotStartMessage = messageFunction;
-    }
-
-    @Override
-    public void setCannotStartBossBarValue(Object value) {
-        Translations translations = environment.getTranslations();
-        Identifier barId = LobbyMod.identifier("waiting_condition");
-
-        configureConditionBossBar(translations.translateBossBar(barId, "lobby.game.waiting_boss_bar",
-                        translations.translateText(environment.getGameConfig().titleKey())
-                                .withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD)
-                                .withStyle(style -> style.withItalic(false)),
-                        value),
-                bar -> bar.formatted(ChatFormatting.YELLOW, ChatFormatting.ITALIC));
+        configureConditionBossBar(
+            bossBarFactory = { bossBarProvider ->
+                translations.translateBossBar(
+                    barId,
+                    "lobby.game.waiting_boss_bar",
+                    translations.translateText(environment.gameConfig.titleKey())
+                        .withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD)
+                        .withStyle { it.withItalic(false) },
+                    value,
+                ).with(bossBarProvider)
+            },
+            action = { bar ->
+                bar.formatted(ChatFormatting.YELLOW, ChatFormatting.ITALIC)
+            },
+        )
     }
 }
