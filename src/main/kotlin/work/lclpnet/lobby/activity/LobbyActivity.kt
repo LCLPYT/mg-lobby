@@ -1,5 +1,16 @@
 package work.lclpnet.lobby.activity
 
+import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.future.await
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import net.fabricmc.fabric.api.networking.v1.PlayerLookup
 import net.minecraft.ChatFormatting
 import net.minecraft.commands.CommandPermissionLevels
@@ -13,7 +24,6 @@ import net.minecraft.world.item.Items
 import net.minecraft.world.item.component.ItemLore
 import net.minecraft.world.item.component.TooltipDisplay
 import net.minecraft.world.level.gamerules.GameRules
-import org.jetbrains.annotations.Blocking
 import org.slf4j.Logger
 import work.lclpnet.activity.Activity
 import work.lclpnet.activity.ComponentActivity
@@ -65,9 +75,10 @@ import work.lclpnet.translations.DefaultLanguageTranslator
 import work.lclpnet.translations.loader.MultiTranslationLoader
 import java.util.*
 import java.util.concurrent.CompletableFuture
-import java.util.concurrent.locks.ReentrantLock
-import kotlin.concurrent.Volatile
 
+/**
+ * The lobby activity which is active during the lobby phase (i.e. when no game is active).
+ */
 class LobbyActivity(
     server: MinecraftServer,
     logger: Logger,
@@ -78,27 +89,32 @@ class LobbyActivity(
 
     private val childActivity: ActivityManager = SyncActivityManager()
     private val configurator = LobbyGameConfigurator()
-    private val gameLock = ReentrantLock()
     private val playerStateManager = LobbyPlayerStateManager()
     private val itemReservationManager = ScopedItemReservationManager()
     private val openGameSelectors = mutableMapOf<UUID, GameSelectorView>()
     private val gameRestoreListener = Runnable(::onGameRestored)
 
+    private val scope = CoroutineScope(
+        SupervisorJob()
+            + server.asCoroutineDispatcher()
+            + CoroutineExceptionHandler { _, err -> logger.error("Error while changing game", err) }
+    )
+
+    private lateinit var worldModifier: ResetWorldModifier
+
     private var gameStarter: GameStarter? = null
-    private var worldModifier: ResetWorldModifier? = null
     private var kingOfLadder: KingOfLadder? = null
     private var ticTacToeManager: TicTacToeManager? = null
 
-    @Volatile
     private var gameItemReservationManager: ScopedItemReservationManager? = null
     private var gameSelectedActivity: Activity? = null
-
-    @Volatile
-    private var changeInProgress = false
-
-    @Volatile
-    private var changingToGame: Game? = null
     private var gameChangerSlot: Reservation? = null
+
+    /** The currently running game change, if any. */
+    private var changeJob: Job? = null
+
+    /** The game that [changeJob] is changing to. */
+    private var changeTarget: Game? = null
 
     override fun registerComponents(components: ComponentBundle) {
         components
@@ -193,12 +209,12 @@ class LobbyActivity(
 
         SetGameCommand(
             gameManager,
-            { game -> changeGame(game) },
+            { game -> requestChangeGame(game) },
             logger,
             translations,
         ).register(commands)
 
-        changeGame(gameManager.currentGame)
+        requestChangeGame(gameManager.currentGame)
 
         gameManager.addStateChangeListener(gameRestoreListener)
 
@@ -272,7 +288,7 @@ class LobbyActivity(
 
             selected.ifPresent { game ->
                 server.execute {
-                    changeGame(game)
+                    requestChangeGame(game)
                 }
             }
         }
@@ -328,7 +344,6 @@ class LobbyActivity(
         }
     }
 
-    @JvmRecord
     private data class GameSelectorView(
         val player: ServerPlayer,
         val inventory: RestrictedInventory,
@@ -337,76 +352,78 @@ class LobbyActivity(
 
     /**
      * Callback method that tries to change the game to the last played.
+     * May be called from any thread.
      */
-    private fun onGameRestored() {
-        if (gameStarter != null) return
+    private fun onGameRestored() = server.execute {
+        // a game is already selected or about to be selected
+        if (gameStarter != null || changeJob?.isActive == true) return@execute
 
-        var game = lobbyManager.getGameManager().currentGame
+        val game = lobbyManager.getGameManager().currentGame ?: chooseRandomGame()
 
         if (game == null) {
-            game = chooseRandomGame()
-
-            if (game == null) {
-                logger.warn("Failed to auto-start: There are no games.")
-                return
-            }
+            logger.warn("Failed to auto-start: There are no games.")
+            return@execute
         }
 
-        val nextGame = game
-
-        server.execute {
-            changeGame(nextGame)
-        }
+        requestChangeGame(game)
     }
 
     private fun chooseRandomGame(): Game? {
         return lobbyManager.getGameManager().games.randomOrNull()
     }
 
-    private fun changeGame(game: Game?) {
-        // when currently changing to the same game, abort
-        synchronized(this) {
-            if (changeInProgress && changingToGame === game) return
-            changingToGame = game
-            changeInProgress = true
-        }
+    /**
+     * Requests a change to the given game.
+     * If another change is still in progress, it is cancelled in favor of this one.
+     */
+    private fun requestChangeGame(game: Game?) {
+        check(server.isSameThread) { "changeGame must be called on the server thread" }
 
-        // dispatch game change process in another thread to prevent server thread blocking
-        Thread.startVirtualThread {
-            // ensure atomic
-            gameLock.lock()
-            try {
-                changeAtomicAsync(game)
-            } catch (err: Throwable) {
-                logger.error("Error while changing game", err)
-            } finally {
-                gameLock.unlock()
-            }
+        // when currently changing to the same game, abort
+        if (changeJob?.isActive == true && changeTarget === game) return
+
+        val previous = changeJob
+        changeTarget = game
+
+        changeJob = scope.launch {
+            previous?.cancelAndJoin()
+
+            changeGame(game)
         }
     }
 
-    @Blocking
-    private fun changeAtomicAsync(game: Game?) {
+    private suspend fun changeGame(game: Game?) {
         lobbyManager.getGameManager().setCurrentGame(game)
 
-        server.execute {
-            refreshOpenGameSelectors()
-        }
+        refreshOpenGameSelectors()
 
         if (game == null) return
 
+        // load phase: may be cancelled by a newer change request, thus must not have side effects
+        val [factory, translations] = withContext(Dispatchers.IO) {
+            val factory = game.createFactory()
+
+            factory to createGameTranslations(factory).await()
+        }
+
+        // commit phase: back on the server thread (coroutine scope default dispatcher)
+        // therefore, the commit is atomic and never runs after this activity was stopped.
+        activateGame(game, factory, translations)
+    }
+
+    /**
+     * Activates a game.
+     * Called on the server thread.
+     */
+    private fun activateGame(game: Game, factory: GameFactory, translations: Translations) {
         val args = LobbyArgs(childActivity, configurator)
-        val scope = StartScope(server)
+        val startScope = StartScope(server)
 
         gameItemReservationManager?.free()
 
         // the game start args will receive a subscope of the item reservations that is automatically freed when destroyed
         val itemManager = itemReservationManager.createSubScope()
         gameItemReservationManager = itemManager
-
-        val factory = game.createFactory()
-
-        val translations = createGameTranslations(factory).join()
 
         val waitingManager = createWaitingManager(game, translations)
         val startArgs = GameStartArgs(waitingManager, itemManager)
@@ -423,7 +440,7 @@ class LobbyActivity(
             args,
             environment,
             condition = {
-                game.canBePlayed(scope)
+                game.canBePlayed(startScope)
             },
             onStart = {
                 EndCommand(environment.finisher).register(environment.commandStack)
@@ -440,35 +457,16 @@ class LobbyActivity(
             }
         )
 
-        // make sure to activate the game on the server thread
-        server.submit {
-            activateGameOnServerThread(game, starter, factory, startArgs)
-        }.join()
-
-        synchronized(this) {
-            changingToGame = null
-            changeInProgress = false
-        }
-    }
-
-    private fun activateGameOnServerThread(
-        game: Game,
-        starter: GameStarter,
-        factory: GameFactory,
-        startArgs: GameStartArgs,
-    ) {
         val startingActivity = factory.createGameSelectedActivity(startArgs)
 
-        synchronized(this) {
-            gameStarter?.destroy()
-            gameStarter = starter
+        gameStarter?.destroy()
+        gameStarter = starter
 
-            gameSelectedActivity?.stop()
-            gameSelectedActivity = null
+        gameSelectedActivity?.stop()
+        gameSelectedActivity = null
 
-            game.configureStatusManager(starter)
-            starter.start()
-        }
+        game.configureStatusManager(starter)
+        starter.start()
 
         playerStateManager.reset()
 
@@ -477,10 +475,8 @@ class LobbyActivity(
             giveItems(player)
         }
 
-        synchronized(this) {
-            gameSelectedActivity = startingActivity
-            startingActivity?.start()
-        }
+        gameSelectedActivity = startingActivity
+        startingActivity?.start()
     }
 
     private fun createGameStartingActivity(
@@ -538,11 +534,13 @@ class LobbyActivity(
     }
 
     override fun stop() {
+        scope.cancel()
+
         super.stop()
 
         configurator.setActivity(null)
 
-        worldModifier!!.undo()
+        worldModifier.undo()
         kingOfLadder?.reset()
         ticTacToeManager?.reset()
         childActivity.stop()
