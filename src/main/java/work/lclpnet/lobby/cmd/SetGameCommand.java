@@ -9,6 +9,7 @@ import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.StringArgument;
 import net.minecraft.commands.suggestions.SuggestionProviders;
 import net.minecraft.network.chat.Component;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import work.lclpnet.game.api.Game;
 import work.lclpnet.kibu.cmd.type.CommandRegistrar;
@@ -26,7 +27,7 @@ public class SetGameCommand implements KibuCommand {
     private final Logger logger;
     private final Translations translations;
 
-    public SetGameCommand(GameManager gameManager, Consumer<Game> consumer, Logger logger,
+    public SetGameCommand(GameManager gameManager, Consumer<@Nullable Game> consumer, Logger logger,
                           Translations translations) {
         this.gameManager = gameManager;
         this.consumer = consumer;

@@ -3,7 +3,6 @@ package work.lclpnet.lobby.game.start
 import net.fabricmc.fabric.api.networking.v1.PlayerLookup
 import net.minecraft.ChatFormatting
 import net.minecraft.network.chat.Component
-import net.minecraft.network.chat.Style
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.sounds.SoundEvents
 import net.minecraft.sounds.SoundSource
@@ -17,21 +16,19 @@ import work.lclpnet.kibu.hook.player.PlayerSpawnLocationCallback
 import work.lclpnet.kibu.scheduler.Ticks
 import work.lclpnet.kibu.translate.bossbar.BossBarProvider
 import work.lclpnet.kibu.translate.bossbar.TranslatedBossBar
-import work.lclpnet.kibu.translate.util.Partial
 import work.lclpnet.lobby.LobbyMod
 import work.lclpnet.lobby.activity.GameStartingActivity
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.function.BooleanSupplier
 import java.util.function.Consumer
-import java.util.function.UnaryOperator
 
 class GameStarter(
     private val args: LobbyArgs,
     private val environment: GameEnvironment,
     private val condition: BooleanSupplier,
     private val onStart: Runnable,
-    private val startingActivityPartial: Partial<GameStartingActivity?, GameStarter?>
+    private val startingActivityFactory: (GameStarter) -> GameStartingActivity,
 ) : GameStatusManager {
 
     private val gameStarting = AtomicBoolean(false)
@@ -141,7 +138,7 @@ class GameStarter(
 
         hideBossBar()
 
-        val activity = startingActivityPartial.with(this)
+        val activity = startingActivityFactory(this)
 
         args.startChildActivity(activity)
 
