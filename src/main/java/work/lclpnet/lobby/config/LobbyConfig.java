@@ -32,6 +32,26 @@ public class LobbyConfig implements JsonConfig {
         if (obj.has("disable_spawn_protection")) {
             this.disableSpawnProtection = obj.getBoolean("disable_spawn_protection");
         }
+
+        if (obj.has("manage_server_icon")) {
+            this.manageServerIcon = obj.getBoolean("manage_server_icon");
+        }
+
+        if (obj.has("manage_server_motd")) {
+            this.manageServerMotd = obj.getBoolean("manage_server_motd");
+        }
+
+        if (obj.has("motd_translation_language")) {
+            this.motdTranslationLanguage = obj.getString("motd_translation_language");
+        }
+
+        if (obj.has("motd_idle")) {
+            this.motdIdle = obj.getString("motd_idle");
+        }
+
+        if (obj.has("motd_active_game")) {
+            this.motdActiveGame = obj.getString("motd_active_game");
+        }
     }
 
     @Override
@@ -41,6 +61,11 @@ public class LobbyConfig implements JsonConfig {
         json.put("lobby_world_asset", lobbyWorldAsset);
         json.put("lobby_level_name", lobbyLevelName);
         json.put("disable_spawn_protection", disableSpawnProtection);
+        json.put("manage_server_icon", manageServerIcon);
+        json.put("manage_server_motd", manageServerMotd);
+        json.put("motd_translation_language", motdTranslationLanguage);
+        json.put("motd_idle", motdIdle);
+        json.put("motd_active_game", motdActiveGame);
 
         return json;
     }
