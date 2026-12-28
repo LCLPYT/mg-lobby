@@ -10,12 +10,12 @@ import org.slf4j.LoggerFactory;
 import work.lclpnet.game.api.Game;
 import work.lclpnet.game.api.GameConfig;
 import work.lclpnet.game.api.GameFactory;
+import work.lclpnet.game.api.GameIcon;
 import work.lclpnet.game.api.data.GameDataPacks;
 import work.lclpnet.game.api.start.GameStartScope;
 import work.lclpnet.game.api.start.GameStatusManager;
 import work.lclpnet.game.impl.MinecraftGameConfig;
 import work.lclpnet.game.util.GameStartUtil;
-import work.lclpnet.lobby.game.GameIconLoader;
 
 /**
  * Descriptor of a minigame.
@@ -31,7 +31,7 @@ public class TestGame implements Game {
         return new MinecraftGameConfig(
             "test",
             new ItemStackTemplate(Items.STRUCTURE_VOID),
-            GameIconLoader.fromAssets(MOD_ID, logger)
+            GameIcon.fromAssets(MOD_ID, logger)
         );
     }
 
